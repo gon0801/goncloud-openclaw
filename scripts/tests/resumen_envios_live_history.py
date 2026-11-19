@@ -165,6 +165,19 @@ class LiveModesTest(unittest.TestCase):
         self.assertTrue(result["view"]["units"])
         self.assertTrue(all(unit["state"] == "planned" for unit in result["view"]["units"]))
 
+    def test_live_preview_forwards_explicit_collector_commands(self):
+        service = preview_service_with_forbidden_transport()
+        self.addCleanup(service.temporary_directory.cleanup)
+        commands = {key: ("readonly-collector", key) for key in SOURCE_KEYS}
+        with (
+            patch.object(live_history, "_open_service", return_value=service),
+            patch.object(
+                live_history, "LiveSourceCollector", return_value=self.collector()
+            ) as collector,
+        ):
+            preview_live(CUT, service.state_dir, commands=commands)
+        collector.assert_called_once_with(commands=commands)
+
     def test_watermark_requires_continuous_complete_preview(self):
         future_notice = NoticeKey.for_order(
             OrderKey(platform="amazon", account="mx", native_id="NEW"),
@@ -404,8 +417,8 @@ class CoverageRegressionTest(unittest.TestCase):
 
 
 class LiveCliTest(unittest.TestCase):
-    def arguments(self, mode, state_dir):
-        return [
+    def arguments(self, mode, state_dir, include_config=True):
+        arguments = [
             mode,
             "principal",
             "--state-dir",
@@ -415,6 +428,14 @@ class LiveCliTest(unittest.TestCase):
             "--at",
             CUT["scheduled_at"],
         ]
+        if include_config:
+            config = Path(state_dir) / "collectors.json"
+            config.write_text(
+                json.dumps({key: ["readonly-collector", key] for key in SOURCE_KEYS}),
+                encoding="utf-8",
+            )
+            arguments.extend(["--collector-config", str(config)])
+        return arguments
 
     def test_preview_live_cli_requires_explicit_readonly_opt_in(self):
         with tempfile.TemporaryDirectory(prefix="resumen-envios-cli-") as directory:
@@ -441,6 +462,25 @@ class LiveCliTest(unittest.TestCase):
         called_cut, called_state = preview.call_args.args
         self.assertEqual(CUT, called_cut)
         self.assertEqual(Path(directory), called_state)
+        self.assertEqual(
+            {key: ("readonly-collector", key) for key in SOURCE_KEYS},
+            preview.call_args.kwargs["commands"],
+        )
+
+    def test_live_cli_requires_explicit_collector_config(self):
+        with tempfile.TemporaryDirectory(prefix="resumen-envios-cli-") as directory:
+            with (
+                patch.dict(os.environ, {"RESUMEN_ENVIOS_LIVE_READONLY": "1"}),
+                patch.object(
+                    cli, "preview_live", return_value={"view": {}, "outbox": []}
+                ) as preview,
+                redirect_stderr(io.StringIO()),
+                redirect_stdout(io.StringIO()),
+            ):
+                with self.assertRaises(SystemExit) as stopped:
+                    cli.main(self.arguments("preview-live", directory, include_config=False))
+        self.assertEqual(2, stopped.exception.code)
+        preview.assert_not_called()
 
     def test_run_live_cli_is_an_explicit_separate_mode(self):
         with tempfile.TemporaryDirectory(prefix="resumen-envios-cli-") as directory:

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 import hashlib
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Iterable, List, Mapping, Optional
 
 from .domain import NoticeKey, SOURCE_KEYS, notice_from_dict, parse_instant
 from .live_channels import LiveTransport
@@ -250,9 +251,11 @@ def _cut_value(cut: Any, key: str) -> str:
     return text
 
 
-def _collect_reports(cut: Any) -> List[Any]:
+def _collect_reports(
+    cut: Any, commands: Mapping[str, Sequence[str]] | None = None
+) -> list[Any]:
     scheduled_at = parse_instant(_cut_value(cut, "scheduled_at"))
-    collector = LiveSourceCollector()
+    collector = LiveSourceCollector(commands=commands)
     return [collector.collect(source_key, scheduled_at) for source_key in SOURCE_KEYS]
 
 
@@ -271,13 +274,17 @@ def _has_continuous_evidence(view: Mapping[str, Any]) -> bool:
     )
 
 
-def preview_live(cut: Any, state_dir: Any) -> Dict[str, Any]:
+def preview_live(
+    cut: Any,
+    state_dir: Any,
+    commands: Mapping[str, Sequence[str]] | None = None,
+) -> dict[str, Any]:
     cut_kind = _cut_value(cut, "kind")
     local_date = _cut_value(cut, "local_date")
     scheduled_at = _cut_value(cut, "scheduled_at")
     service = _open_service(_state_dir(state_dir), ForbiddenTransport())
     try:
-        reports = _collect_reports(cut)
+        reports = _collect_reports(cut, commands)
         view = service.advance_cut(
             cut_kind,
             local_date,
@@ -296,7 +303,11 @@ def preview_live(cut: Any, state_dir: Any) -> Dict[str, Any]:
         service.store.close()
 
 
-def run_live(cut: Any, state_dir: Any) -> Dict[str, Any]:
+def run_live(
+    cut: Any,
+    state_dir: Any,
+    commands: Mapping[str, Sequence[str]] | None = None,
+) -> dict[str, Any]:
     cut_kind = _cut_value(cut, "kind")
     local_date = _cut_value(cut, "local_date")
     scheduled_at = _cut_value(cut, "scheduled_at")
@@ -304,7 +315,7 @@ def run_live(cut: Any, state_dir: Any) -> Dict[str, Any]:
     try:
         cut_id = service.store.ensure_cut(cut_kind, local_date)
         service.recover_and_deliver(cut_id)
-        reports = _collect_reports(cut)
+        reports = _collect_reports(cut, commands)
         service.advance_cut(
             cut_kind,
             local_date,

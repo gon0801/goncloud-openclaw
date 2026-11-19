@@ -9,7 +9,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 from .delivery import FakeTransportHub
-from .domain import SourceReport, parse_instant
+from .domain import SOURCE_KEYS, SourceReport, parse_instant
 from .history import apply_history
 from .live_history import DEFAULT_STATE_DIR, preview_live, run_live
 from .service import CutService
@@ -20,6 +20,26 @@ CUT_KINDS = ("principal", "temprano", "ultimo")
 LOCAL_TIMEZONE = ZoneInfo("America/Vancouver")
 
 
+def collector_commands(value: str) -> dict[str, tuple[str, ...]]:
+    try:
+        payload = json.loads(Path(value).read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or set(payload) != set(SOURCE_KEYS):
+            raise ValueError("se requieren exactamente las seis fuentes")
+        commands = {}
+        for key in SOURCE_KEYS:
+            command = payload[key]
+            if (
+                not isinstance(command, list)
+                or not command
+                or any(not isinstance(part, str) or not part.strip() for part in command)
+            ):
+                raise ValueError("comando inválido")
+            commands[key] = tuple(command)
+        return commands
+    except (OSError, UnicodeError, ValueError, json.JSONDecodeError):
+        raise argparse.ArgumentTypeError("configuración de recolectores inválida") from None
+
+
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description="Ejecución de resúmenes de envíos")
     modes = result.add_subparsers(dest="mode", required=True)
@@ -27,6 +47,7 @@ def parser() -> argparse.ArgumentParser:
         mode_parser = modes.add_parser(mode)
         mode_parser.add_argument("kind", choices=CUT_KINDS)
         mode_parser.add_argument("--state-dir", type=Path, default=DEFAULT_STATE_DIR)
+        mode_parser.add_argument("--collector-config", required=True, type=collector_commands)
         mode_parser.add_argument("--local-date")
         mode_parser.add_argument("--at", dest="scheduled_at")
     return result
@@ -64,7 +85,7 @@ def _live_main(argv: list[str]) -> int:
         return 2
     cut = _live_cut(args)
     operation = preview_live if args.mode == "preview-live" else run_live
-    result = operation(cut, args.state_dir)
+    result = operation(cut, args.state_dir, commands=args.collector_config)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 
