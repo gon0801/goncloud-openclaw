@@ -86,8 +86,8 @@
     },
     "seguridad_de_fuentes": {
       "amazon_flex": "copia temporal de census_sc_cli.py; hash 260bca01bb95fce50d2950d78da40ff438fe4a29ac4ccab3efe0779ff6888002; solo navigate/evaluate y escrituras en snapshot",
-      "ml_pack": "ml_readonly.py GET-only; credencial SELECT por stdin; API 19/19; incomplete solo por plazo ausente; meli_census_directo.py no ejecutado",
-      "ml_confirm": "ml_readonly.py GET-only; credencial SELECT por stdin; API 19/19; complete_empty; meli_census_directo.py no ejecutado",
+      "ml_pack": "histórico: API 19/19 e incomplete por plazo; actual: SELECT docker exec sin sudo devolvió incomplete por permiso; sin ruta privilegiada",
+      "ml_confirm": "histórico: API 19/19 y complete_empty; actual: SELECT docker exec sin sudo devolvió incomplete por permiso; sin ruta privilegiada",
       "captura": "timeout; siete vistas presentes; detalles Flex parciales; no se declara completitud"
     },
     "comandos_preview": [
@@ -122,8 +122,8 @@
     "pruebas": {
       "history_cli": "Ran 21 tests; OK",
       "nucleo": "Ran 29 tests; OK; tres previews fixtures OK",
-      "fuentes_canales": "Ran 49 tests; OK (incluye 6 ML read-only)",
-      "ml_readonly": "Ran 6 tests; OK; ruff All checks passed",
+      "fuentes_canales": "Ran 51 tests; OK (incluye 8 ML read-only)",
+      "ml_readonly": "Ran 8 tests; OK; ruff All checks passed",
       "legado": "COMPARACION_REPRODUCIDA",
       "adaptador_temporal": "normalizacion, bloqueo ML y redaccion OK",
       "estandar_comando": "bash tests/run.sh",
@@ -211,10 +211,34 @@
       },
       "task5": "blocked: ml_pack tiene una decision undetermined por plazo ausente"
     },
+    "fix_round_3": {
+      "sin_elevacion": {
+        "ml_readonly_sha256": "0a90e10891ca13aceae369bb163d5ba717f0c4098d5ce4a5959f9d305e440e9d",
+        "helper_sha256": "b6c947edc2d6885bd649366a3845b5b9b99ca363030140aff507ce3f87bf1005",
+        "argv_inicial": ["docker", "exec", "-i", "odoo-db-1"],
+        "sudo_en_argv": false,
+        "select_only": true,
+        "refresh_write_chmod": false,
+        "comando": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/Users/gon/.openclaw-state/resumen-envios/task4-validation-20261119-dn/code python3 /Users/gon/.openclaw-state/resumen-envios/task4-validation-20261119-dn/run_ml_credential_noelevated.py",
+        "resultado": "incomplete: credencial no disponible sin elevación",
+        "ruta_privilegiada_alternativa": false
+      },
+      "estado_envio_desconocido": {
+        "accion": "undetermined",
+        "included_como_pack": false,
+        "assessment_eligible": 0,
+        "decision": "undetermined incluso con plazo válido",
+        "source_status": "incomplete",
+        "evidencia": "undetermined redactada con hashes, estado, plazo y motivo"
+      },
+      "evidencia_viva": "sin cambios; 19/19 es evidencia histórica de round 2 y no certifica acceso actual sin sudo",
+      "task5": "blocked: acceso ML actual sin elevación incompleto; además persiste plazo ausente"
+    },
     "evidencia_redactada": "docs/evidence/resumen-envios-activacion-preview.json",
     "redaccion": {"amazon_id_completo": false, "urls": false, "secuencias_numericas_de_id": false, "clientes": false, "tokens_o_chat_ids": false}
   },
   "no_verificado": [
+    "acceso_actual_credencial_ml_sin_elevacion",
     "plazo_del_pedido_ml_pack_en_vivo",
     "conciliacion_completa_de_plazos_y_lineas_nativas_amazon_flex",
     "muestras_reales_cancelled_shipped_y_accion_easy_ship_sin_pedidos_easy",

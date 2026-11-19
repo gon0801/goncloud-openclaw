@@ -17,7 +17,7 @@ from scripts.resumen_envios.ml_readonly import (
     MercadoLibreCollector,
     odoo_credentials,
 )
-from scripts.resumen_envios.policy import source_assessment
+from scripts.resumen_envios.policy import assess_sources, source_assessment
 
 CUT_AT = __import__("datetime").datetime.fromisoformat("2026-11-19T18:30:00-06:00")
 CREATED = "2026-11-19T10:00:00-06:00"
@@ -38,8 +38,9 @@ class FakeResponse:
 
 
 class FakeApi:
-    def __init__(self, expired=False):
+    def __init__(self, expired=False, unknown=False):
         self.expired = expired
+        self.unknown = unknown
         self.calls = []
 
     def open(self, request, timeout):
@@ -90,6 +91,12 @@ class FakeApi:
                 "order_items": [],
             })
         if path == "/shipments/11":
+            if self.unknown:
+                return FakeResponse({
+                    "status": "unmapped_future_state",
+                    "substatus": "new_platform_semantics",
+                    "estimated_handling_limit": {"date": "2026-11-20T12:00:00-06:00"},
+                })
             return FakeResponse({
                 "status": "ready_to_ship",
                 "substatus": "ready_to_print",
@@ -161,6 +168,28 @@ class MercadoLibreCollectorTest(unittest.TestCase):
         self.assertTrue(all(url.startswith(API_BASE) for _, url in api.calls))
         self.assertFalse(any("oauth" in url or "refresh" in url for _, url in api.calls))
 
+    def test_unknown_shipment_state_is_undetermined_even_with_valid_deadline(self):
+        api = FakeApi(unknown=True)
+        with patch.object(ml_readonly, "PAGE_LIMIT", 2), tempfile.TemporaryDirectory(
+            prefix="resumen-envios-ml-test-"
+        ) as directory:
+            evidence = Path(directory) / "unknown.json"
+            report = self.collector(api, evidence).collect("ml_pack", CUT_AT)
+            redacted = evidence.read_text(encoding="utf-8")
+            payload = json.loads(redacted)
+        self.assertFalse(report.durable)
+        self.assertEqual(1, len(report.orders))
+        order = report.orders[0]
+        self.assertEqual("undetermined", order.action)
+        self.assertEqual("2026-11-20", order.deadline.platform_local_date)
+        assessment = assess_sources([report], "principal", CUT_AT)
+        self.assertEqual((), assessment.eligible)
+        decision = next(item for item in assessment.decisions if item.order.key.native_id == "1")
+        self.assertEqual("undetermined", decision.outcome)
+        self.assertEqual(1, payload["action_counts"]["undetermined"])
+        self.assertEqual("estado_de_envio_no_reconocido", payload["undetermined"][0]["reason"])
+        self.assertNotIn("V1", redacted)
+
     def test_expired_credentials_are_incomplete_without_refresh_or_order_reads(self):
         api = FakeApi(expired=True)
         with tempfile.TemporaryDirectory(prefix="resumen-envios-ml-test-") as directory:
@@ -222,6 +251,16 @@ class CredentialHelperTest(unittest.TestCase):
         self.assertEqual(["python3", "-"], argv[-2:])
         self.assertTrue(all("dummy" not in part for part in argv))
         self.assertIn("def main()", source)
+
+    def test_psql_command_has_no_privilege_elevation(self):
+        calls = []
+        def runner(argv, input, capture_output, text, timeout):
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 0, stdout="1\n", stderr="")
+
+        credential_helper.psql_ro("SELECT id FROM res_company", "db-dummy", runner)
+        self.assertNotIn("sudo", calls[0])
+        self.assertEqual("docker", calls[0][0])
 
     def test_helper_rejects_non_select_sql(self):
         with self.assertRaises(ValueError):

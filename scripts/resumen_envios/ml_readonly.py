@@ -332,6 +332,8 @@ class MercadoLibreCollector:
         seller, token = self._credentials()
         entries, total, pages, complete, reasons = self._search(seller, token, cut_at)
         included = {"ml_pack": [], "ml_confirm": []}
+        undetermined = []
+        undetermined_evidence = []
         evidence_orders = {"ml_pack": [], "ml_confirm": []}
         excluded = []
         pending = []
@@ -404,7 +406,7 @@ class MercadoLibreCollector:
                 if ship_status in {"pending", "handling", "ready_to_ship"}:
                     action = "pack"
                 else:
-                    action = "pack"
+                    action = "undetermined"
                     unknown = True
                     reasons.append("estado de envío no reconocido")
                     pending.append({**identity, "reason": "estado_de_envio_no_reconocido"})
@@ -424,7 +426,6 @@ class MercadoLibreCollector:
                 "lines": lines,
                 "payment_pending": False,
             }
-            included["ml_pack" if action == "pack" else "ml_confirm"].append(raw)
             evidence = {
                 **identity,
                 "action": action,
@@ -433,8 +434,13 @@ class MercadoLibreCollector:
                 "source_sha256": _hash([order_hash, shipment_hash]),
             }
             if unknown:
-                evidence["incomplete"] = True
-            evidence_orders["ml_pack" if action == "pack" else "ml_confirm"].append(evidence)
+                evidence["outcome"] = "undetermined"
+                evidence["reason"] = "estado_de_envio_no_reconocido"
+                undetermined.append(raw)
+                undetermined_evidence.append(evidence)
+            else:
+                included["ml_pack" if action == "pack" else "ml_confirm"].append(raw)
+                evidence_orders["ml_pack" if action == "pack" else "ml_confirm"].append(evidence)
         source_hash = _hash(raw_evidence)
         check = _check(source_key, total, len(entries), complete, pages, source_hash, reasons)
         self._checks = [check]
@@ -442,7 +448,8 @@ class MercadoLibreCollector:
             {
                 "key": source_key,
                 "checks": [check],
-                "orders": included[source_key],
+                "orders": included[source_key]
+                + (undetermined if source_key == "ml_pack" else []),
                 "received_at": _now(),
                 "durable": check["ok"],
                 "reason": "" if check["ok"] else "lectura API ML incompleta",
@@ -452,12 +459,16 @@ class MercadoLibreCollector:
         action_counts["pack"] = len(included["ml_pack"])
         action_counts["confirm"] = len(included["ml_confirm"])
         action_counts["excluded"] = len(excluded)
+        if undetermined:
+            action_counts["undetermined"] = len(undetermined)
         self._write_evidence(
             source_key,
             {
                 "source_key": source_key,
                 "checks": [check],
-                "orders": evidence_orders[source_key],
+                "orders": evidence_orders[source_key]
+                + (undetermined_evidence if source_key == "ml_pack" else []),
+                "undetermined": undetermined_evidence if source_key == "ml_pack" else [],
                 "excluded": excluded,
                 "pending": pending,
                 "action_counts": dict(action_counts),

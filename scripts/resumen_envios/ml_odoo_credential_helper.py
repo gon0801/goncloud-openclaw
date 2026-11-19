@@ -26,8 +26,6 @@ def psql_ro(sql: str, password: str, runner=None) -> str:
         raise ValueError("solo SELECT")
     execute = runner if runner is not None else subprocess.run
     argv = [
-        "sudo",
-        "-n",
         "docker",
         "exec",
         "-i",
