@@ -9,7 +9,7 @@ import sqlite3
 from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple
 from uuid import uuid4
 
-from .domain import NoticeKey, SourceReport, notice_from_text, parse_instant
+from .domain import NoticeKey, OrderKey, SourceReport, notice_from_text, order_text, parse_instant
 
 
 SCHEMA = """
@@ -107,6 +107,20 @@ CREATE TABLE IF NOT EXISTS watermarks (
     complete_since TEXT NOT NULL,
     PRIMARY KEY(channel, recipient)
 );
+CREATE TABLE IF NOT EXISTS coverage_gaps (
+    channel TEXT NOT NULL,
+    recipient TEXT NOT NULL,
+    gap_at TEXT NOT NULL,
+    PRIMARY KEY(channel, recipient, gap_at)
+);
+CREATE TABLE IF NOT EXISTS order_history_assertions (
+    id TEXT PRIMARY KEY,
+    order_id TEXT NOT NULL,
+    confidence TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    source_hash TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS order_history_order ON order_history_assertions(order_id, confidence);
 """
 
 
@@ -248,10 +262,44 @@ class Store:
         return json.loads(row["assessment_json"])
 
     def watermark(self, channel: str, recipient: str, complete_since: str) -> None:
+        candidate = parse_instant(complete_since)
         with self.transaction():
+            current = self.con.execute(
+                "SELECT complete_since FROM watermarks WHERE channel=? AND recipient=?",
+                (channel, recipient),
+            ).fetchone()
+            if current and parse_instant(current["complete_since"]) >= candidate:
+                return
             self.con.execute(
                 "INSERT INTO watermarks(channel,recipient,complete_since) VALUES(?,?,?) ON CONFLICT(channel,recipient) DO UPDATE SET complete_since=excluded.complete_since",
                 (channel, recipient, complete_since),
+            )
+
+    def coverage_gap(self, channel: str, recipient: str, gap_at: str) -> None:
+        parse_instant(gap_at)
+        with self.transaction():
+            self.con.execute(
+                "INSERT OR IGNORE INTO coverage_gaps(channel,recipient,gap_at) VALUES(?,?,?)",
+                (channel, recipient, gap_at),
+            )
+
+    def import_order_assertion(
+        self,
+        order: OrderKey,
+        confidence: str,
+        reason: str,
+        source_hash: str,
+    ) -> None:
+        if confidence not in {"AMBIGUOUS", "CONTRADICTORY", "UNREADABLE"}:
+            raise ValueError("confianza histórica por pedido inválida")
+        order_id = order_text(order)
+        assertion_id = hashlib.sha256(
+            dumps([order_id, confidence, reason, source_hash]).encode("utf-8")
+        ).hexdigest()
+        with self.transaction():
+            self.con.execute(
+                "INSERT OR REPLACE INTO order_history_assertions(id,order_id,confidence,reason,source_hash) VALUES(?,?,?,?,?)",
+                (assertion_id, order_id, confidence, reason, source_hash),
             )
 
     def import_notice(self, notice: NoticeKey, state: str, reason: str, source_hash: str) -> None:
@@ -266,10 +314,22 @@ class Store:
                 "INSERT OR REPLACE INTO history_assertions(id,notice_id,confidence,reason,source_hash) VALUES(?,?,?,?,?)",
                 (assertion_id, notice.text(), confidence, reason, source_hash),
             )
-            self.con.execute(
-                "INSERT OR IGNORE INTO obligations(id,notice_json,state,opened_at) VALUES(?,?,?,?)",
-                (uuid4().hex, notice.text(), state, utc_now()),
-            )
+            existing = self.con.execute(
+                "SELECT id,state FROM obligations WHERE notice_json=?", (notice.text(),)
+            ).fetchone()
+            if existing is None:
+                self.con.execute(
+                    "INSERT INTO obligations(id,notice_json,state,opened_at) VALUES(?,?,?,?)",
+                    (uuid4().hex, notice.text(), state, utc_now()),
+                )
+            elif state == "satisfied" and existing["state"] in {"unknown", "open"}:
+                self.con.execute(
+                    "UPDATE obligations SET state='satisfied' WHERE id=?", (existing["id"],)
+                )
+            elif state == "open" and existing["state"] == "unknown":
+                self.con.execute(
+                    "UPDATE obligations SET state='open' WHERE id=?", (existing["id"],)
+                )
 
     def coverage(self, notice: NoticeKey, first_seen_at: str) -> str:
         row = self.con.execute(
@@ -286,6 +346,18 @@ class Store:
             (notice.text(),),
         ).fetchone()
         if ambiguous:
+            return "UNKNOWN"
+        order_ambiguous = self.con.execute(
+            "SELECT 1 FROM order_history_assertions WHERE order_id=? AND confidence IN ('AMBIGUOUS','CONTRADICTORY','UNREADABLE') LIMIT 1",
+            (order_text(notice.order),),
+        ).fetchone()
+        if order_ambiguous:
+            return "UNKNOWN"
+        gaps = self.con.execute(
+            "SELECT gap_at FROM coverage_gaps WHERE channel=? AND recipient=?",
+            (notice.channel, notice.recipient),
+        ).fetchall()
+        if any(parse_instant(first_seen_at) <= parse_instant(row["gap_at"]) for row in gaps):
             return "UNKNOWN"
         watermark = self.con.execute(
             "SELECT complete_since FROM watermarks WHERE channel=? AND recipient=?",

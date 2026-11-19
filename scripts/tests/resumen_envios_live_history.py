@@ -31,6 +31,11 @@ CUT = {
     "local_date": "2026-11-18",
     "scheduled_at": "2026-11-18T18:30:00-07:00",
 }
+LATER_CUT = {
+    "kind": "principal",
+    "local_date": "2026-11-19",
+    "scheduled_at": "2026-11-19T18:30:00-07:00",
+}
 EXACT_HISTORY = {
     "subject": {
         "kind": "order",
@@ -228,6 +233,174 @@ class LiveModesTest(unittest.TestCase):
             sorted(SOURCE_KEYS),
             sorted(source["source_key"] for source in result["view"]["sources"]),
         )
+
+
+class CoverageRegressionTest(unittest.TestCase):
+    def collector(self, mutate=None):
+        return LiveSourceCollector(runner=ScriptedRunner("sources.json", mutate))
+
+    def preview(self, cut, state_dir, mutate=None):
+        with patch.object(
+            live_history,
+            "LiveSourceCollector",
+            return_value=self.collector(mutate),
+        ):
+            return preview_live(cut, state_dir)
+
+    def notice(self, channel="email", recipient="operation", native_id="NEW"):
+        return NoticeKey.for_order(
+            OrderKey(platform="amazon", account="mx", native_id=native_id),
+            channel,
+            recipient,
+        )
+
+    @staticmethod
+    def fail_easy(data):
+        data["amazon_mx_easy"]["returncode"] = 9
+
+    def test_complete_then_incomplete_records_gap_without_revoking_satisfied(self):
+        with tempfile.TemporaryDirectory(prefix="resumen-envios-gap-") as directory:
+            state_dir = Path(directory)
+            store = Store(state_dir / "ledger.sqlite")
+            import_history(store, [EXACT_HISTORY])
+            store.close()
+            self.preview(CUT, state_dir)
+            self.preview(LATER_CUT, state_dir, self.fail_easy)
+            store = Store(state_dir / "ledger.sqlite")
+            try:
+                for first_seen_at in (
+                    "2026-11-19T18:29:00-07:00",
+                    "2026-11-19T18:30:00-07:00",
+                ):
+                    with self.subTest(first_seen_at=first_seen_at):
+                        self.assertEqual(
+                            "UNKNOWN",
+                            store.coverage(self.notice(), first_seen_at),
+                        )
+                self.assertEqual(
+                    "NOT_OPENED_VERIFIED",
+                    store.coverage(self.notice(), "2026-11-19T18:31:00-07:00"),
+                )
+                satisfied = NoticeKey.for_order(
+                    OrderKey(platform="amazon", account="mx", native_id="A"),
+                    "email",
+                    "operation",
+                )
+                self.assertEqual(
+                    "CONFIRMED",
+                    store.coverage(satisfied, LATER_CUT["scheduled_at"]),
+                )
+            finally:
+                store.close()
+
+    def test_out_of_order_complete_previews_never_move_watermark_backwards(self):
+        with tempfile.TemporaryDirectory(prefix="resumen-envios-order-preview-") as directory:
+            state_dir = Path(directory)
+            self.preview(LATER_CUT, state_dir)
+            self.preview(CUT, state_dir)
+            store = Store(state_dir / "ledger.sqlite")
+            try:
+                self.assertEqual(
+                    "UNKNOWN",
+                    store.coverage(self.notice(), "2026-11-19T18:00:00-07:00"),
+                )
+                self.assertEqual(
+                    "NOT_OPENED_VERIFIED",
+                    store.coverage(self.notice(), "2026-11-19T18:31:00-07:00"),
+                )
+            finally:
+                store.close()
+
+    def test_ambiguity_without_channel_blocks_every_watermarked_recipient(self):
+        raw = copy.deepcopy(EXACT_HISTORY)
+        del raw["channel"]
+        with tempfile.TemporaryDirectory(prefix="resumen-envios-no-channel-") as directory:
+            store = Store(Path(directory) / "ledger.sqlite")
+            try:
+                import_history(store, [raw])
+                store.watermark("email", "operation", "2026-11-18T18:00:00-07:00")
+                store.watermark("telegram", "david", "2026-11-18T18:00:00-07:00")
+                for channel, recipient in (("email", "operation"), ("telegram", "david")):
+                    with self.subTest(channel=channel, recipient=recipient):
+                        self.assertEqual(
+                            "UNKNOWN",
+                            store.coverage(
+                                self.notice(channel, recipient, native_id="A"),
+                                "2026-11-18T18:31:00-07:00",
+                            ),
+                        )
+            finally:
+                store.close()
+
+    def test_contradictory_evidence_blocks_watermark_for_same_native_order(self):
+        raw = copy.deepcopy(EXACT_HISTORY)
+        raw["subject"].update(channel="telegram", recipient="david")
+        with tempfile.TemporaryDirectory(prefix="resumen-envios-contradictory-") as directory:
+            store = Store(Path(directory) / "ledger.sqlite")
+            try:
+                import_history(store, [raw])
+                store.watermark("email", "operation", "2026-11-18T18:00:00-07:00")
+                store.watermark("telegram", "david", "2026-11-18T18:00:00-07:00")
+                for channel, recipient in (("email", "operation"), ("telegram", "david")):
+                    with self.subTest(channel=channel, recipient=recipient):
+                        self.assertEqual(
+                            "UNKNOWN",
+                            store.coverage(
+                                self.notice(channel, recipient, native_id="A"),
+                                "2026-11-18T18:31:00-07:00",
+                            ),
+                        )
+            finally:
+                store.close()
+
+    def test_exact_and_ambiguous_imports_converge_in_both_orders(self):
+        ambiguous = copy.deepcopy(EXACT_HISTORY)
+        del ambiguous["receipt"]
+        for exact_first in (False, True):
+            with self.subTest(exact_first=exact_first):
+                with tempfile.TemporaryDirectory(prefix="resumen-envios-import-order-") as directory:
+                    store = Store(Path(directory) / "ledger.sqlite")
+                    try:
+                        entries = [EXACT_HISTORY, ambiguous]
+                        if not exact_first:
+                            entries.reverse()
+                        import_history(store, entries)
+                        satisfied = NoticeKey.for_order(
+                            OrderKey(platform="amazon", account="mx", native_id="A"),
+                            "email",
+                            "operation",
+                        )
+                        self.assertEqual(
+                            "CONFIRMED",
+                            store.coverage(satisfied, CUT["scheduled_at"]),
+                        )
+                    finally:
+                        store.close()
+
+    def test_open_and_satisfied_upgrades_do_not_depend_on_import_order(self):
+        scenarios = (
+            (("unknown", "open"), "OPEN_KNOWN"),
+            (("open", "unknown"), "OPEN_KNOWN"),
+            (("unknown", "satisfied"), "CONFIRMED"),
+            (("satisfied", "unknown"), "CONFIRMED"),
+            (("open", "satisfied"), "CONFIRMED"),
+            (("satisfied", "open"), "CONFIRMED"),
+        )
+        for states, expected in scenarios:
+            with self.subTest(states=states):
+                with tempfile.TemporaryDirectory(prefix="resumen-envios-state-order-") as directory:
+                    store = Store(Path(directory) / "ledger.sqlite")
+                    try:
+                        notice = NoticeKey.for_order(
+                            OrderKey(platform="amazon", account="mx", native_id="A"),
+                            "email",
+                            "operation",
+                        )
+                        for state in states:
+                            store.import_notice(notice, state, "regresión", state)
+                        self.assertEqual(expected, store.coverage(notice, CUT["scheduled_at"]))
+                    finally:
+                        store.close()
 
 
 class LiveCliTest(unittest.TestCase):

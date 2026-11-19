@@ -70,6 +70,39 @@ def _safe_text(value: Any) -> Optional[str]:
         return None
 
 
+def _order_level_subject(raw: Mapping[str, Any]) -> Optional[NoticeKey]:
+    subject_raw = raw.get("subject")
+    if not isinstance(subject_raw, Mapping):
+        return None
+    order_raw = subject_raw.get("order")
+    if not isinstance(order_raw, Mapping):
+        return None
+    try:
+        platform = _text(order_raw.get("platform"))
+        native_id = _text(order_raw.get("native_id"))
+        if not platform or not native_id:
+            return None
+        return notice_from_dict(
+            {
+                "kind": "order",
+                "order": {
+                    "platform": platform,
+                    "account": _text(order_raw.get("account")),
+                    "native_id": native_id,
+                },
+                "line": None,
+                "channel": _safe_text(raw.get("channel"))
+                or _safe_text(subject_raw.get("channel"))
+                or "",
+                "recipient": _safe_text(raw.get("recipient"))
+                or _safe_text(subject_raw.get("recipient"))
+                or "",
+            }
+        )
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def classify_history_entry(raw: dict) -> HistoricalAssertion:
     if not isinstance(raw, Mapping):
         return HistoricalAssertion("UNREADABLE", None, None, None, None)
@@ -110,7 +143,9 @@ def classify_history_entry(raw: dict) -> HistoricalAssertion:
         elif line_raw is not None:
             ambiguous_line = True
         if not kind:
-            return HistoricalAssertion("AMBIGUOUS", None, channel, recipient, receipt)
+            return HistoricalAssertion(
+                "AMBIGUOUS", _order_level_subject(raw), channel, recipient, receipt
+            )
         if (
             not platform
             or not native_id
@@ -119,7 +154,9 @@ def classify_history_entry(raw: dict) -> HistoricalAssertion:
             or ambiguous_line
             or (kind == "photo" and line_id is None)
         ):
-            return HistoricalAssertion("AMBIGUOUS", None, channel, recipient, receipt)
+            return HistoricalAssertion(
+                "AMBIGUOUS", _order_level_subject(raw), channel, recipient, receipt
+            )
         subject = notice_from_dict(
             {
                 "kind": kind,
@@ -139,7 +176,7 @@ def classify_history_entry(raw: dict) -> HistoricalAssertion:
     except _Contradiction:
         return HistoricalAssertion(
             "CONTRADICTORY",
-            None,
+            _order_level_subject(raw),
             _safe_text(raw.get("channel")),
             _safe_text(raw.get("recipient")),
             None,
@@ -147,7 +184,7 @@ def classify_history_entry(raw: dict) -> HistoricalAssertion:
     except (KeyError, TypeError, ValueError):
         return HistoricalAssertion(
             "UNREADABLE",
-            None,
+            _order_level_subject(raw),
             _safe_text(raw.get("channel")),
             _safe_text(raw.get("recipient")),
             None,
@@ -161,13 +198,26 @@ def import_history(store: Store, entries: Iterable[dict]) -> List[HistoricalAsse
         assertions.append(assertion)
         if assertion.subject is None:
             continue
-        state = "satisfied" if assertion.confidence == "CONFIRMED_EXACT" else "unknown"
         source_hash = hashlib.sha256(
             dumps(
                 [assertion.subject.as_dict(), assertion.confidence, assertion.receipt]
             ).encode("utf-8")
         ).hexdigest()
-        store.import_notice(assertion.subject, state, assertion.confidence, source_hash)
+        if assertion.confidence == "CONFIRMED_EXACT":
+            store.import_notice(assertion.subject, "satisfied", assertion.confidence, source_hash)
+            continue
+        store.import_order_assertion(
+            assertion.subject.order,
+            assertion.confidence,
+            assertion.confidence,
+            source_hash,
+        )
+        if (
+            assertion.confidence == "AMBIGUOUS"
+            and assertion.subject.channel
+            and assertion.subject.recipient
+        ):
+            store.import_notice(assertion.subject, "unknown", assertion.confidence, source_hash)
     return assertions
 
 
@@ -238,6 +288,9 @@ def preview_live(cut: Any, state_dir: Any) -> Dict[str, Any]:
         if _has_continuous_evidence(view):
             for channel, recipient in WATERMARK_RECIPIENTS:
                 service.store.watermark(channel, recipient, scheduled_at)
+        elif view["cut"].get("sealed_revision") is not None:
+            for channel, recipient in WATERMARK_RECIPIENTS:
+                service.store.coverage_gap(channel, recipient, scheduled_at)
         return {"view": view, "outbox": []}
     finally:
         service.store.close()
