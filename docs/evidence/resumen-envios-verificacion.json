@@ -75,8 +75,66 @@
     "F6_unidades_no_selladas": "corregido_solo_revision_sellada_vigente_y_borradores_superseded",
     "F4_zona_horaria": "no_aplicada_zdump_host_confirma_MST_UTC_07_verbatim_en_inventario"
   },
+  "task4_validacion_real_sin_envios": {
+    "commit_configuracion": "f89d6b31b875eb6c77d5c181409ca3062dd8520b",
+    "modo": "Mac mini; codigo y artefactos en estado temporal aislado; checkout de produccion sin cambios; ForbiddenTransport; Odoo no invocado",
+    "trabajos_antiguos": {
+      "comando": "sqlite3 -readonly /Users/gon/.openclaw/state/openclaw.sqlite SELECT name,enabled FROM cron_jobs para los seis nombres conocidos",
+      "count": 6,
+      "all_disabled": true,
+      "task4_executions": 0
+    },
+    "seguridad_de_fuentes": {
+      "amazon_flex": "copia temporal de census_sc_cli.py; hash 260bca01bb95fce50d2950d78da40ff438fe4a29ac4ccab3efe0779ff6888002; solo navigate/evaluate y escrituras en snapshot",
+      "ml_pack": "incomplete; meli_census_directo.py no ejecutado porque refresh_and_persist escribe credenciales",
+      "ml_confirm": "incomplete; meli_census_directo.py no ejecutado porque refresh_and_persist escribe credenciales",
+      "captura": "timeout; siete vistas presentes; detalles Flex parciales; no se declara completitud"
+    },
+    "comandos_preview": [
+      "RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live principal --state-dir /Users/gon/.openclaw-state/resumen-envios/previews/principal --collector-config /Users/gon/.openclaw-state/resumen-envios/task4-validation-20261119-dn/collectors.json",
+      "RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live principal --state-dir /Users/gon/.openclaw-state/resumen-envios/previews/principal --collector-config /Users/gon/.openclaw-state/resumen-envios/task4-validation-20261119-dn/collectors.json --at 2026-11-19T18:30:00-07:00 --local-date 2026-11-19",
+      "RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live temprano --state-dir /Users/gon/.openclaw-state/resumen-envios/previews/temprano --collector-config /Users/gon/.openclaw-state/resumen-envios/task4-validation-20261119-dn/collectors.json",
+      "RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live ultimo --state-dir /Users/gon/.openclaw-state/resumen-envios/previews/ultimo --collector-config /Users/gon/.openclaw-state/resumen-envios/task4-validation-20261119-dn/collectors.json"
+    ],
+    "resultados_preview": {
+      "principal_brief": {"state": "collecting", "exit": 0, "outbox": 0, "stdout_sha256": "4218f4e1ab4fc056e8424252bf65048381184a81cd6bc1c4684a33307443538f"},
+      "principal_sellado": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "3f10e4deb14493e90c8f362c54aa6a9e752eb8145c95dffd32dc2ec99a3801ed"},
+      "temprano": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "55a8188bfa169f1c5b59e1d7c187218f3c309cde0718e744e094188b79dbbc13"},
+      "ultimo": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "72ee2b6ae296504a3c7f93d93f4bc3c8d11257cb312e870df19198e22d8c7a55"},
+      "fuentes_explicit_status": 6,
+      "all_sources_incomplete": true,
+      "decisions": {"undetermined": 7, "eligible": 0},
+      "decision_reason": "plazo_impide_confirmar_elegibilidad",
+      "real_excluded_delivered_to_carrier": 45,
+      "planned_cut_notices_per_cut": 2,
+      "incomplete_empty_notice_units": 0,
+      "attempts": 0,
+      "real_deliveries": 0
+    },
+    "fallos_operativos": {
+      "comando_bateria": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest scripts.tests.resumen_envios_harness.Harness.test_more_than_three_and_fifty_parts_preserve_overflow scripts.tests.resumen_envios_harness.Harness.test_interruption_after_first_delivery_resumes_only_missing scripts.tests.resumen_envios_harness.Harness.test_storage_failure_after_accept_recovers_receipt_without_new_send -v",
+      "resultado": "Ran 3 tests; OK; FakeTransportHub; mensajes reales 0",
+      "fuente_tardia": {"sealed_revision_unchanged": true, "sealed_assessment_unchanged": true, "sealed_units_unchanged": true, "deliveries": 0, "assessment_sha256": "65efe895d643646dae4c64a472dbae01269d1329184d3b6a1212db978ffb6560"},
+      "fallo_guardado": {"in_flight": 1, "cut_state": "pending", "pending_reconciliation": true}
+    },
+    "pruebas": {
+      "history_cli": "Ran 21 tests; OK",
+      "nucleo": "Ran 29 tests; OK; tres previews fixtures OK",
+      "fuentes_canales": "Ran 42 tests; OK",
+      "legado": "COMPARACION_REPRODUCIDA",
+      "adaptador_temporal": "normalizacion, bloqueo ML y redaccion OK",
+      "estandar_comando": "bash tests/run.sh",
+      "estandar_resultado": "4 fallos heredados; sin regresiones nuevas; test-resumen-envios.sh, test-resumen-envios-live.sh y test-resumen-envios-legado.sh OK",
+      "fallos_heredados": ["test-ci-una-vez-por-bloque.sh", "test-contrato-dispatch.sh", "test-plans-fila-check.sh", "test-summa-gate-quality-entrypoints.sh"]
+    },
+    "ruff": {"base_head": 21, "commit": 17, "nuevos": 0, "resultado": "hallazgos de estilo heredados; no usado como falso verde"},
+    "evidencia_redactada": "docs/evidence/resumen-envios-activacion-preview.json",
+    "redaccion": {"amazon_id_completo": false, "urls": false, "secuencias_numericas_de_id": false, "clientes": false, "tokens_o_chat_ids": false}
+  },
   "no_verificado": [
-    "pedidos_actuales_en_plataformas_en_vivo",
+    "mercado_libre_en_vivo_y_conciliacion_de_ids_ml",
+    "conciliacion_completa_de_plazos_y_lineas_nativas_amazon_flex",
+    "muestras_reales_cancelled_shipped_y_accion_easy_ship_sin_pedidos_easy",
     "gmail_o_telegram_reales",
     "margen_real_09_00_frente_a_11_00_por_falta_de_preparacion_y_recolecciones",
     "interpretacion_exhaustiva_de_todos_los_registros_historicos"
