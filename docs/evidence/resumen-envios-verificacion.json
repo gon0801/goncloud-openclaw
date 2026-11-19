@@ -86,8 +86,8 @@
     },
     "seguridad_de_fuentes": {
       "amazon_flex": "copia temporal de census_sc_cli.py; hash 260bca01bb95fce50d2950d78da40ff438fe4a29ac4ccab3efe0779ff6888002; solo navigate/evaluate y escrituras en snapshot",
-      "ml_pack": "incomplete; meli_census_directo.py no ejecutado porque refresh_and_persist escribe credenciales",
-      "ml_confirm": "incomplete; meli_census_directo.py no ejecutado porque refresh_and_persist escribe credenciales",
+      "ml_pack": "ml_readonly.py GET-only; credencial SELECT por stdin; API 19/19; incomplete solo por plazo ausente; meli_census_directo.py no ejecutado",
+      "ml_confirm": "ml_readonly.py GET-only; credencial SELECT por stdin; API 19/19; complete_empty; meli_census_directo.py no ejecutado",
       "captura": "timeout; siete vistas presentes; detalles Flex parciales; no se declara completitud"
     },
     "comandos_preview": [
@@ -97,15 +97,17 @@
       "RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live ultimo --state-dir /Users/gon/.openclaw-state/resumen-envios/previews/ultimo --collector-config /Users/gon/.openclaw-state/resumen-envios/task4-validation-20261119-dn/collectors.json"
     ],
     "resultados_preview": {
-      "principal_brief": {"state": "collecting", "exit": 0, "outbox": 0, "stdout_sha256": "9fe8d069cd9025e8cfb2632c3e0ea64457e396530616ba6a24be95af1d1c0713"},
-      "principal_sellado": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "f42e906af4b0bec0be9bdf86723dade1a9d492fa8200b9253d52bcecb68b1065"},
-      "temprano": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "9a0f60c05c1bcbf986cf588851ed6fed45fd4f43997cb23dca1a4579606979fb"},
-      "ultimo": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "91712a86a130f3ae20ab98a211ce07c53c23154ca46bfa13a137d59acfdf329d"},
+      "principal_brief": {"state": "collecting", "exit": 0, "outbox": 0, "stdout_sha256": "f7e7c57f3a593ded247838b4a97071be16036dce425c57fd596a251938237491"},
+      "principal_sellado": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "bade1370c9cea42449af42b6dc9c37ce6706fd65207d350ccea166100f2e8e86"},
+      "temprano": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "d046f8bcfbfeae536e219de3dbc9d272b8f30d1bd868c24349bcd83550b7c753"},
+      "ultimo": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "493dca8f0b7f3e1f141d0ff81da760c0c439600256d1e98fd7f0e56c142ded6e"},
       "fuentes_explicit_status": 6,
-      "all_sources_incomplete": true,
-      "decisions": {"undetermined": 7, "eligible": 0},
+      "all_sources_incomplete": false,
+      "decisions": {"undetermined": 8, "eligible": 0},
       "decision_reason": "plazo_impide_confirmar_elegibilidad",
       "real_excluded_delivered_to_carrier": 45,
+      "real_excluded_ml_shipped_delivered": 18,
+      "real_excluded_total": 63,
       "planned_cut_notices_per_cut": 2,
       "incomplete_empty_notice_units": 0,
       "attempts": 0,
@@ -120,7 +122,8 @@
     "pruebas": {
       "history_cli": "Ran 21 tests; OK",
       "nucleo": "Ran 29 tests; OK; tres previews fixtures OK",
-      "fuentes_canales": "Ran 43 tests; OK",
+      "fuentes_canales": "Ran 49 tests; OK (incluye 6 ML read-only)",
+      "ml_readonly": "Ran 6 tests; OK; ruff All checks passed",
       "legado": "COMPARACION_REPRODUCIDA",
       "adaptador_temporal": "normalizacion, bloqueo ML y redaccion OK",
       "estandar_comando": "bash tests/run.sh",
@@ -153,11 +156,66 @@
         "ultimo": "91712a86a130f3ae20ab98a211ce07c53c23154ca46bfa13a137d59acfdf329d"
       }
     },
+    "fix_round_2": {
+      "colector": {
+        "modulo": "scripts/resumen_envios/ml_readonly.py",
+        "sha256": "c5ca3c0b0405e806a0cfaea00b67b7b720e8d9a2b161202e18dfba24dfc3fd5d",
+        "helper_sha256": "7ba7d0c4851372ecf6f4890fdc978af73c9225f0bc4f779ac6f73c1ecc8a2ce8",
+        "api": "solo GET oficial /users/me, /orders/search, /orders/{id}, /shipments/{id}",
+        "credenciales": "solo SELECT en res_company; helper por python3 - stdin; password DB por stdin; sin refresh, escrituras, chmod ni psql_superuser",
+        "odoo_para_elegibilidad": false
+      },
+      "transporte_inicial": {
+        "resultado": "incomplete por python3 -c reencadenado por ssh; sin llamadas de pedidos",
+        "correccion": "helper completo por stdin; regresion verifica argv sin secretos"
+      },
+      "live": {
+        "cut_at": "2026-11-19T15:38:01.152665-07:00",
+        "ml_pack": {
+          "api_durable": true,
+          "source_status": "incomplete",
+          "orders": 1,
+          "expected_count": 19,
+          "observed_count": 19,
+          "pages": 1,
+          "action_counts": {"pack": 1, "confirm": 0, "excluded": 18},
+          "pending": "plazo no proporcionado por plataforma",
+          "raw_sha256": "4474b9314857eead77d8f7cc70abcd1354cf5b66d9fc03e3bb23479aebcd3963",
+          "evidence_sha256": "8bf49873611da18e84ae4787c011d377f8ac8b83327f1c3c596fdee649519c19"
+        },
+        "ml_confirm": {
+          "api_durable": true,
+          "source_status": "complete_empty",
+          "orders": 0,
+          "expected_count": 19,
+          "observed_count": 19,
+          "pages": 1,
+          "action_counts": {"pack": 1, "confirm": 0, "excluded": 18},
+          "raw_sha256": "b25cfe833ec4b5915bd4e8de91af7b1897988db18ddb291c72af30e98b3f8a75",
+          "evidence_sha256": "cd2402fa8bb1b26986ca79005aba9aa135d393b48fa2acb54c30af0e1d881b67"
+        },
+        "identity_matches_evidence": true,
+        "excluded_reasons": ["delivered", "shipped"],
+        "real_deliveries": 0
+      },
+      "preview_regeneration": {
+        "metodo": "solo reportes ML nuevos desde payloads ya capturados; otras fuentes desde SQLite ro; ForbiddenTransport",
+        "principal_brief_sha256": "f7e7c57f3a593ded247838b4a97071be16036dce425c57fd596a251938237491",
+        "principal_sha256": "bade1370c9cea42449af42b6dc9c37ce6706fd65207d350ccea166100f2e8e86",
+        "temprano_sha256": "d046f8bcfbfeae536e219de3dbc9d272b8f30d1bd868c24349bcd83550b7c753",
+        "ultimo_sha256": "493dca8f0b7f3e1f141d0ff81da760c0c439600256d1e98fd7f0e56c142ded6e",
+        "other_sources_unchanged": true,
+        "other_decisions_unchanged": true,
+        "attempts": 0,
+        "outbox": 0
+      },
+      "task5": "blocked: ml_pack tiene una decision undetermined por plazo ausente"
+    },
     "evidencia_redactada": "docs/evidence/resumen-envios-activacion-preview.json",
     "redaccion": {"amazon_id_completo": false, "urls": false, "secuencias_numericas_de_id": false, "clientes": false, "tokens_o_chat_ids": false}
   },
   "no_verificado": [
-    "mercado_libre_en_vivo_y_conciliacion_de_ids_ml",
+    "plazo_del_pedido_ml_pack_en_vivo",
     "conciliacion_completa_de_plazos_y_lineas_nativas_amazon_flex",
     "muestras_reales_cancelled_shipped_y_accion_easy_ship_sin_pedidos_easy",
     "gmail_o_telegram_reales",

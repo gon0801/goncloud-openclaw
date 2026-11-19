@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-19T22:00:58.360064+00:00",
+  "generated_at": "2026-11-19T22:44:45.665911+00:00",
   "mode": "preview-live_readonly_forbidden_transport",
   "real_deliveries": 0,
   "cuts": {
@@ -14,7 +14,7 @@
         "amazon_mx_self": "incomplete",
         "amazon_seller_flex": "incomplete",
         "amazon_us_self": "incomplete",
-        "ml_confirm": "incomplete",
+        "ml_confirm": "complete_empty",
         "ml_pack": "incomplete"
       },
       "sources": [
@@ -233,39 +233,99 @@
         },
         {
           "source_key": "ml_confirm",
-          "status": "incomplete",
+          "status": "complete_empty",
           "late": false,
           "details": {
-            "verified": [],
-            "missing": [
-              "to_confirm"
+            "verified": [
+              "GET API oficial ML; sha256:ad8dbd1ae9924c90ca52a6aca3a63f9d25222263c00c0903e06acd38a92b6bd4"
             ],
-            "reason": "el recolector terminó con estado 23",
-            "durable": false,
+            "missing": [],
+            "reason": "",
+            "durable": true,
             "undetermined_sha256": [],
             "content_defects": []
           },
-          "checks": []
+          "checks": [
+            {
+              "name": "to_confirm",
+              "ok": true,
+              "expected_count": 19,
+              "observed_count": 19,
+              "reason": "",
+              "missing": "",
+              "raw_ref": "sha256:ad8dbd1ae9924c90ca52a6aca3a63f9d25222263c00c0903e06acd38a92b6bd4",
+              "pagination_complete": true
+            }
+          ],
+          "action_counts": {
+            "pack": 1,
+            "confirm": 0,
+            "excluded": 18
+          },
+          "pagination": {
+            "complete": true,
+            "expected_count": 19,
+            "observed_count": 19,
+            "pages": [
+              {
+                "offset": 0,
+                "count": 19,
+                "sha256": "e090bd098fe3a0fc4c6d2e9683d92c60f70ca87505353e9f6bfcd72b6daac09f"
+              }
+            ]
+          }
         },
         {
           "source_key": "ml_pack",
           "status": "incomplete",
           "late": false,
           "details": {
-            "verified": [],
-            "missing": [
-              "to_pack"
+            "verified": [
+              "GET API oficial ML; sha256:ad8dbd1ae9924c90ca52a6aca3a63f9d25222263c00c0903e06acd38a92b6bd4"
             ],
-            "reason": "el recolector terminó con estado 23",
-            "durable": false,
-            "undetermined_sha256": [],
+            "missing": [
+              "deadline:b5304cbeb7040f64c109b81b0961525f45be881b8956e0e189102d7edc600a97"
+            ],
+            "reason": "la plataforma no proporcionó un plazo",
+            "durable": true,
+            "undetermined_sha256": [
+              "b5304cbeb7040f64c109b81b0961525f45be881b8956e0e189102d7edc600a97"
+            ],
             "content_defects": []
           },
-          "checks": []
+          "checks": [
+            {
+              "name": "to_pack",
+              "ok": true,
+              "expected_count": 19,
+              "observed_count": 19,
+              "reason": "",
+              "missing": "",
+              "raw_ref": "sha256:ad8dbd1ae9924c90ca52a6aca3a63f9d25222263c00c0903e06acd38a92b6bd4",
+              "pagination_complete": true
+            }
+          ],
+          "action_counts": {
+            "pack": 1,
+            "confirm": 0,
+            "excluded": 18
+          },
+          "pagination": {
+            "complete": true,
+            "expected_count": 19,
+            "observed_count": 19,
+            "pages": [
+              {
+                "offset": 0,
+                "count": 19,
+                "sha256": "e090bd098fe3a0fc4c6d2e9683d92c60f70ca87505353e9f6bfcd72b6daac09f"
+              }
+            ]
+          }
         }
       ],
       "decision_counts": {
-        "undetermined": 7
+        "undetermined": 8
       },
       "decisions": [
         {
@@ -285,6 +345,24 @@
             "b9f641349cb69152c468bdef1b38b2cd1f71580650bd5b7e1f3b5689df454a7f",
             "29a1b8b4f27b13787afa8cd9b9536a824c890374cf7bb9ebc2753e607a06abd9"
           ]
+        },
+        {
+          "native_id_sha256": "b5304cbeb7040f64c109b81b0961525f45be881b8956e0e189102d7edc600a97",
+          "visible_id_sha256": "f1b137d44bd76b8192e93746020edc3a883aaadc42db23ca1f40017729de78ce",
+          "deadline": null,
+          "action": "pack",
+          "state": "ready_to_ship(printed)",
+          "outcome": "undetermined",
+          "reasons": [
+            "plazo_impide_confirmar_elegibilidad"
+          ],
+          "source_keys": [
+            "ml_pack"
+          ],
+          "source_sha256": [
+            "ea44f612537d9111cb2344d2d5cc704870dc18f59b5e4ac05178b5d878905640"
+          ],
+          "identity_matches_evidence": true
         },
         {
           "native_id_sha256": "d339ab661e695cc309a894ea4fd1be954e0a35737109ba84e4d23a7635297569",
@@ -678,6 +756,114 @@
           "source_key": "amazon_seller_flex",
           "source_sha256": "82a3c8a38fad43d8ecdc36ee222ba721f17a4251342ec267249c21d3e5f6b61b",
           "reason": "delivered_to_carrier"
+        },
+        {
+          "native_id_sha256": "04cc6beb33270c6d3db6034cb6256491cade08b1f788b63b77b0c32c67e5b9c3",
+          "source_key": "ml_pack",
+          "source_sha256": "e2d0e53fe8221c65df4c31a7c0f1d29d48682745d5e5bcf58eb2206f87abcb05",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "80ea32b19fd27a9fbd3fa4bb9b9e6454ca51a42075c37ec0c564f0330bfa932c",
+          "source_key": "ml_pack",
+          "source_sha256": "86efbe50a5a5f5a1ee16ee5ae97182f5817845c2977ec16b3a6011657a30070f",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "4fd8ad5d8f251ceb4c096272c78d4e59366caa78e9bf11a431907f0aac73223a",
+          "source_key": "ml_pack",
+          "source_sha256": "44a69c79c38a2d40bb6d08bd0762752cdfe34eab8f5388faf892f62c95adfa6c",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "f9cf585f96e3a589efba66f26efb3280da3976efd78f1777e30e589e83bd6454",
+          "source_key": "ml_pack",
+          "source_sha256": "f6125abb285bf1445ccf1bf6a8d84efb150f139fe2e1987f8e8f3a35369d20f9",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "d6cc67c7e7f0d459d0814b4c81cec84b1b2e7aa39fb45c151f9cfe20db2fa82b",
+          "source_key": "ml_pack",
+          "source_sha256": "39b8a8752ae81065cba90400e07297e69b45dea1717825b347bef967f0c76abf",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "47add7d4f3977c5138703f91bcb3328e24535553f575732688988d3565f4ff57",
+          "source_key": "ml_pack",
+          "source_sha256": "31c74921cc55443f89ab938a1fe46896bcc4214d9cf5bc76dc8b165c29bdf113",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "3786493d2ba7f57fd64939c583a3fdcbc77009aacf5f734f6b3e055c7b8022c9",
+          "source_key": "ml_pack",
+          "source_sha256": "7ceaf87f1f40fa41d4c85b58d7adafd8075573d3e14e523365cf4d9a6700e036",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "07e21adb46ecd1a3f2263fcff7e50ec1d98b81c61af138e6642645f378610269",
+          "source_key": "ml_pack",
+          "source_sha256": "e569dd36f7a66c39948ed43e85f0a671dffdee610aaf02a528e019e951b6eb69",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "abd801db2c7721cf2b2122662e1d77b6df920e16aa47a01006a286f0a90fd825",
+          "source_key": "ml_pack",
+          "source_sha256": "f4a2c0640f39114b97ca6a1592ab5659860d0e33e1ea4c18c21cde7ce457d282",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "6eeb385bcb2fbecdeab2aa7f289da933899ccb26c7dc81387d4278a58f362e21",
+          "source_key": "ml_pack",
+          "source_sha256": "768c7e5ddafc1ced1a9e06b679abc2b833153e66ffd02158f38f89a7182ff466",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "c1cea994edde0168df1010f2983569033a0f1fdf8f6a40ed1a23dcabc35df8ad",
+          "source_key": "ml_pack",
+          "source_sha256": "8bee376c2706a942b332492b82ae7f24238ec5a228cce686bd607f47a787d33a",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "7fde6f70545be041f19e6f0fff87d965f7534ae38a4c35a4309e101350a710b5",
+          "source_key": "ml_pack",
+          "source_sha256": "05a446bdb817c7566ee5f92789b29fb6ffda4a48a6c0e40ac1746c1e61a59a26",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "5286b2fd9c925428a2691e5db1c18f1d1b4f3e9b8081947f4b9e1dd57361db52",
+          "source_key": "ml_pack",
+          "source_sha256": "cb0fed046ca7201a4622513a32825b9d696f15d1ed605216b229002fb154849b",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "f7883836c02b239c40674c75c9108738f9024e75c7b779dc81b7f82ee5cfc515",
+          "source_key": "ml_pack",
+          "source_sha256": "4e0a50e1a96516a022f228414452bd38b2986b6b233d1c7e5798115357e6ea71",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "0c1895d70c159fb2aca70051465ad426eb1cdedff61729fd15460cec70848d35",
+          "source_key": "ml_pack",
+          "source_sha256": "c23f56d297bd327af675f20489fb66bf46ec373b024a23d4282eb0cd811fed4c",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "c89a8b955d7dc1a4f90d113852f9814068c57ec8ff6470772dc10897a4935056",
+          "source_key": "ml_pack",
+          "source_sha256": "4f0e0719e3068981682fa1cc498a8f169e0d21351e55c77ef3b2106accdc86ff",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "ef805aa15f7d10cfccc6787687012f218545a668eea67dd92507efde15d18c42",
+          "source_key": "ml_pack",
+          "source_sha256": "5ba9d3cd70c9e207e3168a7da9f9fa544fbdae403b00f2cd74782f37de9dbb22",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "2f6a145127091cc2e3286277792c2eb94b4b4ab76222d116282424229b5e0d9d",
+          "source_key": "ml_pack",
+          "source_sha256": "48de0e690b28848d415cb1af7e0605dd41993f967ad56aeb6c1ccb8aa3a3f628",
+          "reason": "shipped"
         }
       ],
       "issue_counts": {},
@@ -695,8 +881,8 @@
         "summary_parts": 0,
         "max_ordinal": 1,
         "content_sha256": [
-          "0ae8eb093cb3629bc9b03b06e7f05d62278926d12d6bfd50de0834c36d7bc79f",
-          "0ae8eb093cb3629bc9b03b06e7f05d62278926d12d6bfd50de0834c36d7bc79f"
+          "c7d351beeb5337fc47e6a1cd4f764ebeb63114b3d5d3ff1734493133a29eb975",
+          "c7d351beeb5337fc47e6a1cd4f764ebeb63114b3d5d3ff1734493133a29eb975"
         ],
         "partial_marker_units": 0,
         "incomplete_notice_units": 2,
@@ -716,7 +902,7 @@
         "amazon_mx_self": "incomplete",
         "amazon_seller_flex": "incomplete",
         "amazon_us_self": "incomplete",
-        "ml_confirm": "incomplete",
+        "ml_confirm": "complete_empty",
         "ml_pack": "incomplete"
       },
       "sources": [
@@ -935,39 +1121,99 @@
         },
         {
           "source_key": "ml_confirm",
-          "status": "incomplete",
+          "status": "complete_empty",
           "late": false,
           "details": {
-            "verified": [],
-            "missing": [
-              "to_confirm"
+            "verified": [
+              "GET API oficial ML; sha256:ad8dbd1ae9924c90ca52a6aca3a63f9d25222263c00c0903e06acd38a92b6bd4"
             ],
-            "reason": "el recolector terminó con estado 23",
-            "durable": false,
+            "missing": [],
+            "reason": "",
+            "durable": true,
             "undetermined_sha256": [],
             "content_defects": []
           },
-          "checks": []
+          "checks": [
+            {
+              "name": "to_confirm",
+              "ok": true,
+              "expected_count": 19,
+              "observed_count": 19,
+              "reason": "",
+              "missing": "",
+              "raw_ref": "sha256:ad8dbd1ae9924c90ca52a6aca3a63f9d25222263c00c0903e06acd38a92b6bd4",
+              "pagination_complete": true
+            }
+          ],
+          "action_counts": {
+            "pack": 1,
+            "confirm": 0,
+            "excluded": 18
+          },
+          "pagination": {
+            "complete": true,
+            "expected_count": 19,
+            "observed_count": 19,
+            "pages": [
+              {
+                "offset": 0,
+                "count": 19,
+                "sha256": "e090bd098fe3a0fc4c6d2e9683d92c60f70ca87505353e9f6bfcd72b6daac09f"
+              }
+            ]
+          }
         },
         {
           "source_key": "ml_pack",
           "status": "incomplete",
           "late": false,
           "details": {
-            "verified": [],
-            "missing": [
-              "to_pack"
+            "verified": [
+              "GET API oficial ML; sha256:ad8dbd1ae9924c90ca52a6aca3a63f9d25222263c00c0903e06acd38a92b6bd4"
             ],
-            "reason": "el recolector terminó con estado 23",
-            "durable": false,
-            "undetermined_sha256": [],
+            "missing": [
+              "deadline:b5304cbeb7040f64c109b81b0961525f45be881b8956e0e189102d7edc600a97"
+            ],
+            "reason": "la plataforma no proporcionó un plazo",
+            "durable": true,
+            "undetermined_sha256": [
+              "b5304cbeb7040f64c109b81b0961525f45be881b8956e0e189102d7edc600a97"
+            ],
             "content_defects": []
           },
-          "checks": []
+          "checks": [
+            {
+              "name": "to_pack",
+              "ok": true,
+              "expected_count": 19,
+              "observed_count": 19,
+              "reason": "",
+              "missing": "",
+              "raw_ref": "sha256:ad8dbd1ae9924c90ca52a6aca3a63f9d25222263c00c0903e06acd38a92b6bd4",
+              "pagination_complete": true
+            }
+          ],
+          "action_counts": {
+            "pack": 1,
+            "confirm": 0,
+            "excluded": 18
+          },
+          "pagination": {
+            "complete": true,
+            "expected_count": 19,
+            "observed_count": 19,
+            "pages": [
+              {
+                "offset": 0,
+                "count": 19,
+                "sha256": "e090bd098fe3a0fc4c6d2e9683d92c60f70ca87505353e9f6bfcd72b6daac09f"
+              }
+            ]
+          }
         }
       ],
       "decision_counts": {
-        "undetermined": 7
+        "undetermined": 8
       },
       "decisions": [
         {
@@ -987,6 +1233,24 @@
             "b9f641349cb69152c468bdef1b38b2cd1f71580650bd5b7e1f3b5689df454a7f",
             "29a1b8b4f27b13787afa8cd9b9536a824c890374cf7bb9ebc2753e607a06abd9"
           ]
+        },
+        {
+          "native_id_sha256": "b5304cbeb7040f64c109b81b0961525f45be881b8956e0e189102d7edc600a97",
+          "visible_id_sha256": "f1b137d44bd76b8192e93746020edc3a883aaadc42db23ca1f40017729de78ce",
+          "deadline": null,
+          "action": "pack",
+          "state": "ready_to_ship(printed)",
+          "outcome": "undetermined",
+          "reasons": [
+            "plazo_impide_confirmar_elegibilidad"
+          ],
+          "source_keys": [
+            "ml_pack"
+          ],
+          "source_sha256": [
+            "ea44f612537d9111cb2344d2d5cc704870dc18f59b5e4ac05178b5d878905640"
+          ],
+          "identity_matches_evidence": true
         },
         {
           "native_id_sha256": "d339ab661e695cc309a894ea4fd1be954e0a35737109ba84e4d23a7635297569",
@@ -1380,6 +1644,114 @@
           "source_key": "amazon_seller_flex",
           "source_sha256": "82a3c8a38fad43d8ecdc36ee222ba721f17a4251342ec267249c21d3e5f6b61b",
           "reason": "delivered_to_carrier"
+        },
+        {
+          "native_id_sha256": "04cc6beb33270c6d3db6034cb6256491cade08b1f788b63b77b0c32c67e5b9c3",
+          "source_key": "ml_pack",
+          "source_sha256": "e2d0e53fe8221c65df4c31a7c0f1d29d48682745d5e5bcf58eb2206f87abcb05",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "80ea32b19fd27a9fbd3fa4bb9b9e6454ca51a42075c37ec0c564f0330bfa932c",
+          "source_key": "ml_pack",
+          "source_sha256": "86efbe50a5a5f5a1ee16ee5ae97182f5817845c2977ec16b3a6011657a30070f",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "4fd8ad5d8f251ceb4c096272c78d4e59366caa78e9bf11a431907f0aac73223a",
+          "source_key": "ml_pack",
+          "source_sha256": "44a69c79c38a2d40bb6d08bd0762752cdfe34eab8f5388faf892f62c95adfa6c",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "f9cf585f96e3a589efba66f26efb3280da3976efd78f1777e30e589e83bd6454",
+          "source_key": "ml_pack",
+          "source_sha256": "f6125abb285bf1445ccf1bf6a8d84efb150f139fe2e1987f8e8f3a35369d20f9",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "d6cc67c7e7f0d459d0814b4c81cec84b1b2e7aa39fb45c151f9cfe20db2fa82b",
+          "source_key": "ml_pack",
+          "source_sha256": "39b8a8752ae81065cba90400e07297e69b45dea1717825b347bef967f0c76abf",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "47add7d4f3977c5138703f91bcb3328e24535553f575732688988d3565f4ff57",
+          "source_key": "ml_pack",
+          "source_sha256": "31c74921cc55443f89ab938a1fe46896bcc4214d9cf5bc76dc8b165c29bdf113",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "3786493d2ba7f57fd64939c583a3fdcbc77009aacf5f734f6b3e055c7b8022c9",
+          "source_key": "ml_pack",
+          "source_sha256": "7ceaf87f1f40fa41d4c85b58d7adafd8075573d3e14e523365cf4d9a6700e036",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "07e21adb46ecd1a3f2263fcff7e50ec1d98b81c61af138e6642645f378610269",
+          "source_key": "ml_pack",
+          "source_sha256": "e569dd36f7a66c39948ed43e85f0a671dffdee610aaf02a528e019e951b6eb69",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "abd801db2c7721cf2b2122662e1d77b6df920e16aa47a01006a286f0a90fd825",
+          "source_key": "ml_pack",
+          "source_sha256": "f4a2c0640f39114b97ca6a1592ab5659860d0e33e1ea4c18c21cde7ce457d282",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "6eeb385bcb2fbecdeab2aa7f289da933899ccb26c7dc81387d4278a58f362e21",
+          "source_key": "ml_pack",
+          "source_sha256": "768c7e5ddafc1ced1a9e06b679abc2b833153e66ffd02158f38f89a7182ff466",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "c1cea994edde0168df1010f2983569033a0f1fdf8f6a40ed1a23dcabc35df8ad",
+          "source_key": "ml_pack",
+          "source_sha256": "8bee376c2706a942b332492b82ae7f24238ec5a228cce686bd607f47a787d33a",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "7fde6f70545be041f19e6f0fff87d965f7534ae38a4c35a4309e101350a710b5",
+          "source_key": "ml_pack",
+          "source_sha256": "05a446bdb817c7566ee5f92789b29fb6ffda4a48a6c0e40ac1746c1e61a59a26",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "5286b2fd9c925428a2691e5db1c18f1d1b4f3e9b8081947f4b9e1dd57361db52",
+          "source_key": "ml_pack",
+          "source_sha256": "cb0fed046ca7201a4622513a32825b9d696f15d1ed605216b229002fb154849b",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "f7883836c02b239c40674c75c9108738f9024e75c7b779dc81b7f82ee5cfc515",
+          "source_key": "ml_pack",
+          "source_sha256": "4e0a50e1a96516a022f228414452bd38b2986b6b233d1c7e5798115357e6ea71",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "0c1895d70c159fb2aca70051465ad426eb1cdedff61729fd15460cec70848d35",
+          "source_key": "ml_pack",
+          "source_sha256": "c23f56d297bd327af675f20489fb66bf46ec373b024a23d4282eb0cd811fed4c",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "c89a8b955d7dc1a4f90d113852f9814068c57ec8ff6470772dc10897a4935056",
+          "source_key": "ml_pack",
+          "source_sha256": "4f0e0719e3068981682fa1cc498a8f169e0d21351e55c77ef3b2106accdc86ff",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "ef805aa15f7d10cfccc6787687012f218545a668eea67dd92507efde15d18c42",
+          "source_key": "ml_pack",
+          "source_sha256": "5ba9d3cd70c9e207e3168a7da9f9fa544fbdae403b00f2cd74782f37de9dbb22",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "2f6a145127091cc2e3286277792c2eb94b4b4ab76222d116282424229b5e0d9d",
+          "source_key": "ml_pack",
+          "source_sha256": "48de0e690b28848d415cb1af7e0605dd41993f967ad56aeb6c1ccb8aa3a3f628",
+          "reason": "shipped"
         }
       ],
       "issue_counts": {},
@@ -1397,8 +1769,8 @@
         "summary_parts": 0,
         "max_ordinal": 1,
         "content_sha256": [
-          "0ae8eb093cb3629bc9b03b06e7f05d62278926d12d6bfd50de0834c36d7bc79f",
-          "0ae8eb093cb3629bc9b03b06e7f05d62278926d12d6bfd50de0834c36d7bc79f"
+          "c7d351beeb5337fc47e6a1cd4f764ebeb63114b3d5d3ff1734493133a29eb975",
+          "c7d351beeb5337fc47e6a1cd4f764ebeb63114b3d5d3ff1734493133a29eb975"
         ],
         "partial_marker_units": 0,
         "incomplete_notice_units": 2,
@@ -1418,7 +1790,7 @@
         "amazon_mx_self": "incomplete",
         "amazon_seller_flex": "incomplete",
         "amazon_us_self": "incomplete",
-        "ml_confirm": "incomplete",
+        "ml_confirm": "complete_empty",
         "ml_pack": "incomplete"
       },
       "sources": [
@@ -1637,39 +2009,99 @@
         },
         {
           "source_key": "ml_confirm",
-          "status": "incomplete",
+          "status": "complete_empty",
           "late": false,
           "details": {
-            "verified": [],
-            "missing": [
-              "to_confirm"
+            "verified": [
+              "GET API oficial ML; sha256:ad8dbd1ae9924c90ca52a6aca3a63f9d25222263c00c0903e06acd38a92b6bd4"
             ],
-            "reason": "el recolector terminó con estado 23",
-            "durable": false,
+            "missing": [],
+            "reason": "",
+            "durable": true,
             "undetermined_sha256": [],
             "content_defects": []
           },
-          "checks": []
+          "checks": [
+            {
+              "name": "to_confirm",
+              "ok": true,
+              "expected_count": 19,
+              "observed_count": 19,
+              "reason": "",
+              "missing": "",
+              "raw_ref": "sha256:ad8dbd1ae9924c90ca52a6aca3a63f9d25222263c00c0903e06acd38a92b6bd4",
+              "pagination_complete": true
+            }
+          ],
+          "action_counts": {
+            "pack": 1,
+            "confirm": 0,
+            "excluded": 18
+          },
+          "pagination": {
+            "complete": true,
+            "expected_count": 19,
+            "observed_count": 19,
+            "pages": [
+              {
+                "offset": 0,
+                "count": 19,
+                "sha256": "e090bd098fe3a0fc4c6d2e9683d92c60f70ca87505353e9f6bfcd72b6daac09f"
+              }
+            ]
+          }
         },
         {
           "source_key": "ml_pack",
           "status": "incomplete",
           "late": false,
           "details": {
-            "verified": [],
-            "missing": [
-              "to_pack"
+            "verified": [
+              "GET API oficial ML; sha256:ad8dbd1ae9924c90ca52a6aca3a63f9d25222263c00c0903e06acd38a92b6bd4"
             ],
-            "reason": "el recolector terminó con estado 23",
-            "durable": false,
-            "undetermined_sha256": [],
+            "missing": [
+              "deadline:b5304cbeb7040f64c109b81b0961525f45be881b8956e0e189102d7edc600a97"
+            ],
+            "reason": "la plataforma no proporcionó un plazo",
+            "durable": true,
+            "undetermined_sha256": [
+              "b5304cbeb7040f64c109b81b0961525f45be881b8956e0e189102d7edc600a97"
+            ],
             "content_defects": []
           },
-          "checks": []
+          "checks": [
+            {
+              "name": "to_pack",
+              "ok": true,
+              "expected_count": 19,
+              "observed_count": 19,
+              "reason": "",
+              "missing": "",
+              "raw_ref": "sha256:ad8dbd1ae9924c90ca52a6aca3a63f9d25222263c00c0903e06acd38a92b6bd4",
+              "pagination_complete": true
+            }
+          ],
+          "action_counts": {
+            "pack": 1,
+            "confirm": 0,
+            "excluded": 18
+          },
+          "pagination": {
+            "complete": true,
+            "expected_count": 19,
+            "observed_count": 19,
+            "pages": [
+              {
+                "offset": 0,
+                "count": 19,
+                "sha256": "e090bd098fe3a0fc4c6d2e9683d92c60f70ca87505353e9f6bfcd72b6daac09f"
+              }
+            ]
+          }
         }
       ],
       "decision_counts": {
-        "undetermined": 7
+        "undetermined": 8
       },
       "decisions": [
         {
@@ -1689,6 +2121,24 @@
             "b9f641349cb69152c468bdef1b38b2cd1f71580650bd5b7e1f3b5689df454a7f",
             "29a1b8b4f27b13787afa8cd9b9536a824c890374cf7bb9ebc2753e607a06abd9"
           ]
+        },
+        {
+          "native_id_sha256": "b5304cbeb7040f64c109b81b0961525f45be881b8956e0e189102d7edc600a97",
+          "visible_id_sha256": "f1b137d44bd76b8192e93746020edc3a883aaadc42db23ca1f40017729de78ce",
+          "deadline": null,
+          "action": "pack",
+          "state": "ready_to_ship(printed)",
+          "outcome": "undetermined",
+          "reasons": [
+            "plazo_impide_confirmar_elegibilidad"
+          ],
+          "source_keys": [
+            "ml_pack"
+          ],
+          "source_sha256": [
+            "ea44f612537d9111cb2344d2d5cc704870dc18f59b5e4ac05178b5d878905640"
+          ],
+          "identity_matches_evidence": true
         },
         {
           "native_id_sha256": "d339ab661e695cc309a894ea4fd1be954e0a35737109ba84e4d23a7635297569",
@@ -2082,6 +2532,114 @@
           "source_key": "amazon_seller_flex",
           "source_sha256": "82a3c8a38fad43d8ecdc36ee222ba721f17a4251342ec267249c21d3e5f6b61b",
           "reason": "delivered_to_carrier"
+        },
+        {
+          "native_id_sha256": "04cc6beb33270c6d3db6034cb6256491cade08b1f788b63b77b0c32c67e5b9c3",
+          "source_key": "ml_pack",
+          "source_sha256": "e2d0e53fe8221c65df4c31a7c0f1d29d48682745d5e5bcf58eb2206f87abcb05",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "80ea32b19fd27a9fbd3fa4bb9b9e6454ca51a42075c37ec0c564f0330bfa932c",
+          "source_key": "ml_pack",
+          "source_sha256": "86efbe50a5a5f5a1ee16ee5ae97182f5817845c2977ec16b3a6011657a30070f",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "4fd8ad5d8f251ceb4c096272c78d4e59366caa78e9bf11a431907f0aac73223a",
+          "source_key": "ml_pack",
+          "source_sha256": "44a69c79c38a2d40bb6d08bd0762752cdfe34eab8f5388faf892f62c95adfa6c",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "f9cf585f96e3a589efba66f26efb3280da3976efd78f1777e30e589e83bd6454",
+          "source_key": "ml_pack",
+          "source_sha256": "f6125abb285bf1445ccf1bf6a8d84efb150f139fe2e1987f8e8f3a35369d20f9",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "d6cc67c7e7f0d459d0814b4c81cec84b1b2e7aa39fb45c151f9cfe20db2fa82b",
+          "source_key": "ml_pack",
+          "source_sha256": "39b8a8752ae81065cba90400e07297e69b45dea1717825b347bef967f0c76abf",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "47add7d4f3977c5138703f91bcb3328e24535553f575732688988d3565f4ff57",
+          "source_key": "ml_pack",
+          "source_sha256": "31c74921cc55443f89ab938a1fe46896bcc4214d9cf5bc76dc8b165c29bdf113",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "3786493d2ba7f57fd64939c583a3fdcbc77009aacf5f734f6b3e055c7b8022c9",
+          "source_key": "ml_pack",
+          "source_sha256": "7ceaf87f1f40fa41d4c85b58d7adafd8075573d3e14e523365cf4d9a6700e036",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "07e21adb46ecd1a3f2263fcff7e50ec1d98b81c61af138e6642645f378610269",
+          "source_key": "ml_pack",
+          "source_sha256": "e569dd36f7a66c39948ed43e85f0a671dffdee610aaf02a528e019e951b6eb69",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "abd801db2c7721cf2b2122662e1d77b6df920e16aa47a01006a286f0a90fd825",
+          "source_key": "ml_pack",
+          "source_sha256": "f4a2c0640f39114b97ca6a1592ab5659860d0e33e1ea4c18c21cde7ce457d282",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "6eeb385bcb2fbecdeab2aa7f289da933899ccb26c7dc81387d4278a58f362e21",
+          "source_key": "ml_pack",
+          "source_sha256": "768c7e5ddafc1ced1a9e06b679abc2b833153e66ffd02158f38f89a7182ff466",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "c1cea994edde0168df1010f2983569033a0f1fdf8f6a40ed1a23dcabc35df8ad",
+          "source_key": "ml_pack",
+          "source_sha256": "8bee376c2706a942b332492b82ae7f24238ec5a228cce686bd607f47a787d33a",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "7fde6f70545be041f19e6f0fff87d965f7534ae38a4c35a4309e101350a710b5",
+          "source_key": "ml_pack",
+          "source_sha256": "05a446bdb817c7566ee5f92789b29fb6ffda4a48a6c0e40ac1746c1e61a59a26",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "5286b2fd9c925428a2691e5db1c18f1d1b4f3e9b8081947f4b9e1dd57361db52",
+          "source_key": "ml_pack",
+          "source_sha256": "cb0fed046ca7201a4622513a32825b9d696f15d1ed605216b229002fb154849b",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "f7883836c02b239c40674c75c9108738f9024e75c7b779dc81b7f82ee5cfc515",
+          "source_key": "ml_pack",
+          "source_sha256": "4e0a50e1a96516a022f228414452bd38b2986b6b233d1c7e5798115357e6ea71",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "0c1895d70c159fb2aca70051465ad426eb1cdedff61729fd15460cec70848d35",
+          "source_key": "ml_pack",
+          "source_sha256": "c23f56d297bd327af675f20489fb66bf46ec373b024a23d4282eb0cd811fed4c",
+          "reason": "delivered"
+        },
+        {
+          "native_id_sha256": "c89a8b955d7dc1a4f90d113852f9814068c57ec8ff6470772dc10897a4935056",
+          "source_key": "ml_pack",
+          "source_sha256": "4f0e0719e3068981682fa1cc498a8f169e0d21351e55c77ef3b2106accdc86ff",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "ef805aa15f7d10cfccc6787687012f218545a668eea67dd92507efde15d18c42",
+          "source_key": "ml_pack",
+          "source_sha256": "5ba9d3cd70c9e207e3168a7da9f9fa544fbdae403b00f2cd74782f37de9dbb22",
+          "reason": "shipped"
+        },
+        {
+          "native_id_sha256": "2f6a145127091cc2e3286277792c2eb94b4b4ab76222d116282424229b5e0d9d",
+          "source_key": "ml_pack",
+          "source_sha256": "48de0e690b28848d415cb1af7e0605dd41993f967ad56aeb6c1ccb8aa3a3f628",
+          "reason": "shipped"
         }
       ],
       "issue_counts": {},
@@ -2099,8 +2657,8 @@
         "summary_parts": 0,
         "max_ordinal": 1,
         "content_sha256": [
-          "0ae8eb093cb3629bc9b03b06e7f05d62278926d12d6bfd50de0834c36d7bc79f",
-          "0ae8eb093cb3629bc9b03b06e7f05d62278926d12d6bfd50de0834c36d7bc79f"
+          "c7d351beeb5337fc47e6a1cd4f764ebeb63114b3d5d3ff1734493133a29eb975",
+          "c7d351beeb5337fc47e6a1cd4f764ebeb63114b3d5d3ff1734493133a29eb975"
         ],
         "partial_marker_units": 0,
         "incomplete_notice_units": 2,
@@ -2152,11 +2710,7 @@
   "pending": [
     {
       "source_key": "ml_pack",
-      "reason": "lector disponible refresca_y_persiste_credenciales; no_ejecutado; IDs visibles e internos no conciliados"
-    },
-    {
-      "source_key": "ml_confirm",
-      "reason": "lector disponible refresca_y_persiste_credenciales; no_ejecutado; IDs visibles e internos no conciliados"
+      "reason": "API GET validada 19/19; un pedido sin plazo de plataforma; incomplete"
     },
     {
       "scope": "amazon",
