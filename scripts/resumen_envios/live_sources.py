@@ -110,8 +110,6 @@ class LiveSourceCollector:
         orders = normalize_orders(source_key, payload["orders"])
         checks = self._normalize_checks(source_key, payload.get("checks", []))
         checks.extend(self._order_defects(orders))
-        if not orders and any(not check["ok"] for check in checks):
-            raise ValueError("fuente vacía con checks inválidos")
         return SourceReport.from_dict(
             {
                 "key": source_key,

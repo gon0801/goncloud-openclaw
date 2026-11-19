@@ -14,6 +14,7 @@ from scripts.resumen_envios.live_sources import (
     normalize_chats,
     normalize_orders,
 )
+from scripts.resumen_envios.policy import source_assessment
 
 
 CUT_AT = datetime.fromisoformat("2026-11-18T18:30:00-07:00")
@@ -285,7 +286,7 @@ class LiveSourcesTest(unittest.TestCase):
                 self.assertEqual(1, len(report.orders))
                 self.assertTrue(all(check.ok for check in report.checks))
 
-    def test_empty_orders_are_legitimate_only_with_valid_checks(self):
+    def test_empty_orders_with_valid_checks_are_complete_empty(self):
         def valid_empty(data):
             payload = data["amazon_mx_easy"]["stdout"]
             payload["orders"] = []
@@ -299,7 +300,10 @@ class LiveSourcesTest(unittest.TestCase):
         self.assertTrue(valid.durable)
         self.assertEqual((), valid.orders)
         self.assertTrue(all(check.ok for check in valid.checks))
+        status, _, _ = source_assessment(valid, "principal", CUT_AT)
+        self.assertEqual("complete_empty", status)
 
+    def test_empty_orders_preserve_failed_and_verified_checks(self):
         def invalid_empty(data):
             payload = data["amazon_mx_easy"]["stdout"]
             payload["orders"] = []
@@ -308,7 +312,16 @@ class LiveSourcesTest(unittest.TestCase):
         invalid = LiveSourceCollector(
             runner=ScriptedRunner("sources.json", invalid_empty)
         ).collect("amazon_mx_easy", CUT_AT)
-        self.assert_failed_report(invalid)
+        self.assertTrue(invalid.durable)
+        self.assertEqual("2026-11-18T18:31:00-07:00", invalid.received_at)
+        self.assertEqual((), invalid.orders)
+        checks = {check.name: check for check in invalid.checks}
+        self.assertFalse(checks["unshipped"].ok)
+        self.assertTrue(checks["pending"].ok)
+        self.assertTrue(checks["guides"].ok)
+        status, details, _ = source_assessment(invalid, "principal", CUT_AT)
+        self.assertEqual("incomplete", status)
+        self.assertEqual(["unshipped"], details["missing"])
 
     def test_failed_collector_returns_incomplete_report_without_rows(self):
         def fail_collection(data):

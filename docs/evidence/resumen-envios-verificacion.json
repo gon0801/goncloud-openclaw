@@ -97,10 +97,10 @@
       "RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live ultimo --state-dir /Users/gon/.openclaw-state/resumen-envios/previews/ultimo --collector-config /Users/gon/.openclaw-state/resumen-envios/task4-validation-20261119-dn/collectors.json"
     ],
     "resultados_preview": {
-      "principal_brief": {"state": "collecting", "exit": 0, "outbox": 0, "stdout_sha256": "4218f4e1ab4fc056e8424252bf65048381184a81cd6bc1c4684a33307443538f"},
-      "principal_sellado": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "3f10e4deb14493e90c8f362c54aa6a9e752eb8145c95dffd32dc2ec99a3801ed"},
-      "temprano": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "55a8188bfa169f1c5b59e1d7c187218f3c309cde0718e744e094188b79dbbc13"},
-      "ultimo": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "72ee2b6ae296504a3c7f93d93f4bc3c8d11257cb312e870df19198e22d8c7a55"},
+      "principal_brief": {"state": "collecting", "exit": 0, "outbox": 0, "stdout_sha256": "9fe8d069cd9025e8cfb2632c3e0ea64457e396530616ba6a24be95af1d1c0713"},
+      "principal_sellado": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "f42e906af4b0bec0be9bdf86723dade1a9d492fa8200b9253d52bcecb68b1065"},
+      "temprano": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "9a0f60c05c1bcbf986cf588851ed6fed45fd4f43997cb23dca1a4579606979fb"},
+      "ultimo": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "91712a86a130f3ae20ab98a211ce07c53c23154ca46bfa13a137d59acfdf329d"},
       "fuentes_explicit_status": 6,
       "all_sources_incomplete": true,
       "decisions": {"undetermined": 7, "eligible": 0},
@@ -120,7 +120,7 @@
     "pruebas": {
       "history_cli": "Ran 21 tests; OK",
       "nucleo": "Ran 29 tests; OK; tres previews fixtures OK",
-      "fuentes_canales": "Ran 42 tests; OK",
+      "fuentes_canales": "Ran 43 tests; OK",
       "legado": "COMPARACION_REPRODUCIDA",
       "adaptador_temporal": "normalizacion, bloqueo ML y redaccion OK",
       "estandar_comando": "bash tests/run.sh",
@@ -128,6 +128,31 @@
       "fallos_heredados": ["test-ci-una-vez-por-bloque.sh", "test-contrato-dispatch.sh", "test-plans-fila-check.sh", "test-summa-gate-quality-entrypoints.sh"]
     },
     "ruff": {"base_head": 21, "commit": 17, "nuevos": 0, "resultado": "hallazgos de estilo heredados; no usado como falso verde"},
+    "fix_round_1": {
+      "cambio": "LiveSourceCollector conserva SourceReport con orders=[] y checks mixtos; orders sigue siendo obligatorio/lista y filas invalidas siguen fallando",
+      "regresiones": {
+        "empty_valid_checks": "complete_empty; OK",
+        "empty_failed_and_verified_checks": "durable=true; unshipped=false; pending=true; guides=true; policy=incomplete; OK"
+      },
+      "easy_preview": {
+        "metodo": "mismo snapshot; solo comando Easy; otros cinco reportes reutilizados desde SQLite ro sin invocar ML ni Flex; libros nuevos; ForbiddenTransport",
+        "easy_status": "incomplete",
+        "easy_verified_count": 2,
+        "easy_missing": ["guides"],
+        "other_sources_unchanged": true,
+        "decisions_unchanged": true,
+        "units_unchanged": true,
+        "attempts": 0,
+        "outbox": 0,
+        "raw_checks_match_preview": true
+      },
+      "salidas_sha256": {
+        "principal_brief": "9fe8d069cd9025e8cfb2632c3e0ea64457e396530616ba6a24be95af1d1c0713",
+        "principal": "f42e906af4b0bec0be9bdf86723dade1a9d492fa8200b9253d52bcecb68b1065",
+        "temprano": "9a0f60c05c1bcbf986cf588851ed6fed45fd4f43997cb23dca1a4579606979fb",
+        "ultimo": "91712a86a130f3ae20ab98a211ce07c53c23154ca46bfa13a137d59acfdf329d"
+      }
+    },
     "evidencia_redactada": "docs/evidence/resumen-envios-activacion-preview.json",
     "redaccion": {"amazon_id_completo": false, "urls": false, "secuencias_numericas_de_id": false, "clientes": false, "tokens_o_chat_ids": false}
   },

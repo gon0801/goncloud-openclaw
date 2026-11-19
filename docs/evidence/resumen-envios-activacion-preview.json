@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-19T20:28:24.521642+00:00",
+  "generated_at": "2026-11-19T22:00:58.360064+00:00",
   "mode": "preview-live_readonly_forbidden_transport",
   "real_deliveries": 0,
   "cuts": {
@@ -23,13 +23,14 @@
           "status": "incomplete",
           "late": false,
           "details": {
-            "verified": [],
+            "verified": [
+              "snapshot:66361d8e57e7c9882ae01e4069dd04d228b59740c52171dd038eab6fa5062632",
+              "snapshot:844e04a2b9cb5fc599232aae7e9f98d16a53e0fc6c22895caa78c3eaec640fe7"
+            ],
             "missing": [
-              "unshipped",
-              "pending",
               "guides"
             ],
-            "reason": "respuesta del recolector inválida",
+            "reason": "captura incompleta",
             "durable": false,
             "undetermined_sha256": [],
             "content_defects": []
@@ -724,13 +725,14 @@
           "status": "incomplete",
           "late": false,
           "details": {
-            "verified": [],
+            "verified": [
+              "snapshot:66361d8e57e7c9882ae01e4069dd04d228b59740c52171dd038eab6fa5062632",
+              "snapshot:844e04a2b9cb5fc599232aae7e9f98d16a53e0fc6c22895caa78c3eaec640fe7"
+            ],
             "missing": [
-              "unshipped",
-              "pending",
               "guides"
             ],
-            "reason": "respuesta del recolector inválida",
+            "reason": "captura incompleta",
             "durable": false,
             "undetermined_sha256": [],
             "content_defects": []
@@ -1425,13 +1427,14 @@
           "status": "incomplete",
           "late": false,
           "details": {
-            "verified": [],
+            "verified": [
+              "snapshot:66361d8e57e7c9882ae01e4069dd04d228b59740c52171dd038eab6fa5062632",
+              "snapshot:844e04a2b9cb5fc599232aae7e9f98d16a53e0fc6c22895caa78c3eaec640fe7"
+            ],
             "missing": [
-              "unshipped",
-              "pending",
               "guides"
             ],
-            "reason": "respuesta del recolector inválida",
+            "reason": "captura incompleta",
             "durable": false,
             "undetermined_sha256": [],
             "content_defects": []
