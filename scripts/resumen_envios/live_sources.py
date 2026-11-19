@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 import json
 import subprocess
 import threading
@@ -37,9 +37,15 @@ def normalize_orders(source_key: str, rows: list[dict]) -> tuple[OrderObservatio
         try:
             if any(
                 field not in row or not isinstance(row[field], str) or not row[field].strip()
-                for field in ("state", "action")
+                for field in ("state", "action", "first_seen_at")
             ):
-                raise ValueError("fila sin estado o acción de plataforma")
+                raise ValueError("fila sin estado, acción o primera observación")
+            if source_key.startswith("ml_") and (
+                "visible_id" not in row
+                or not isinstance(row["visible_id"], str)
+                or not row["visible_id"].strip()
+            ):
+                raise ValueError("fila ML sin ID visible")
             deadline = row.get("deadline")
             if deadline is not None and (
                 not isinstance(deadline, dict)
@@ -78,7 +84,7 @@ class LiveSourceCollector:
                     completed = self._run(argv)
             else:
                 completed = self._run(argv)
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
             return self._failed_report(source_key, "el recolector no completó la lectura")
         if completed.returncode != 0:
             return self._failed_report(
@@ -96,17 +102,23 @@ class LiveSourceCollector:
         return self.runner(argv, capture_output=True, text=True, timeout=60)
 
     def _build_report(self, source_key: str, payload: Mapping[str, Any]) -> SourceReport:
-        orders = normalize_orders(source_key, payload.get("orders", []))
+        received_at = payload.get("received_at")
+        if not isinstance(received_at, str) or not received_at.strip():
+            raise ValueError("respuesta sin fecha de recepción")
+        if "orders" not in payload or not isinstance(payload["orders"], list):
+            raise ValueError("respuesta sin lista de pedidos")
+        orders = normalize_orders(source_key, payload["orders"])
         checks = self._normalize_checks(source_key, payload.get("checks", []))
         checks.extend(self._order_defects(orders))
-        received_at = payload.get("received_at") or datetime.now(timezone.utc).isoformat()
+        if not orders and any(not check["ok"] for check in checks):
+            raise ValueError("fuente vacía con checks inválidos")
         return SourceReport.from_dict(
             {
                 "key": source_key,
                 "checks": checks,
                 "orders": [order.as_dict() for order in orders],
                 "received_at": received_at,
-                "durable": payload.get("durable", True),
+                "durable": payload.get("durable") is True,
                 "reason": payload.get("reason", ""),
             }
         )
@@ -131,10 +143,8 @@ class LiveSourceCollector:
                 missing.append("paginación")
             expected = raw.get("expected_count")
             observed = raw.get("observed_count")
-            counts_missing = source_key.startswith("ml_") and (
-                expected is None or observed is None
-            )
-            counts_differ = expected is not None and expected != observed
+            counts_missing = expected is None or observed is None
+            counts_differ = not counts_missing and expected != observed
             if counts_missing or counts_differ:
                 reasons.append("conteo de panel incompleto o discrepante")
                 missing.append("conteo de panel")
@@ -200,7 +210,7 @@ class LiveSourceCollector:
                     for name in REQUIRED_VIEWS[source_key]
                 ],
                 "orders": [],
-                "received_at": datetime.now(timezone.utc).isoformat(),
+                "received_at": "",
                 "durable": False,
                 "reason": reason,
             }
