@@ -1,0 +1,315 @@
+{
+  "amazon_mx_easy": {
+    "returncode": 0,
+    "stdout": {
+      "received_at": "2026-11-18T18:31:00-07:00",
+      "durable": true,
+      "checks": [
+        {
+          "name": "unshipped",
+          "ok": true,
+          "verified": "Vista ficticia completa",
+          "raw_ref": "fixture://amazon-mx-easy/unshipped",
+          "expected_count": 1,
+          "observed_count": 1,
+          "pagination": {"complete": true, "pages": [1]}
+        },
+        {
+          "name": "pending",
+          "ok": true,
+          "verified": "Vista ficticia completa",
+          "raw_ref": "fixture://amazon-mx-easy/pending",
+          "expected_count": 1,
+          "observed_count": 1,
+          "pagination": {"complete": true, "pages": [1]}
+        },
+        {
+          "name": "guides",
+          "ok": true,
+          "verified": "Guías ficticias generadas",
+          "raw_ref": "fixture://amazon-mx-easy/guides",
+          "expected_count": 1,
+          "observed_count": 1,
+          "pagination": {"complete": true, "pages": [1]}
+        }
+      ],
+      "orders": [
+        {
+          "platform": "amazon",
+          "account": "mx",
+          "id": "AMZ-EASY-INTERNAL",
+          "visible_id": "AMZ-EASY-VISIBLE",
+          "client": "Cliente fixture Easy",
+          "modality": "easy",
+          "action": "pending_drop_off",
+          "state": "pending",
+          "deadline": {
+            "raw": "2026-11-19T10:00:00-07:00",
+            "timezone": "America/Vancouver",
+            "local_date": "2026-11-19",
+            "display": "verified"
+          },
+          "first_seen_at": "2026-11-18T18:05:00-07:00",
+          "lines": [
+            {
+              "id": "AMZ-EASY-LINE-1",
+              "sku": "FIXTURE-EASY-SKU",
+              "internal_sku": "FIXTURE-EASY-INTERNAL-SKU",
+              "quantity": 2,
+              "customization": {
+                "text": "Texto ficticio",
+                "options": {"color": "dorado"},
+                "preview": "fixture://preview-easy",
+                "publication_photo": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "amazon_mx_self": {
+    "returncode": 0,
+    "stdout": {
+      "received_at": "2026-11-18T18:32:00-07:00",
+      "durable": true,
+      "checks": [
+        {
+          "name": "unshipped",
+          "ok": true,
+          "verified": "Vista ficticia completa",
+          "raw_ref": "fixture://amazon-mx-self/unshipped",
+          "expected_count": 1,
+          "observed_count": 1,
+          "pagination": {"complete": true, "pages": [1]}
+        },
+        {
+          "name": "pending",
+          "ok": true,
+          "verified": "Vista ficticia completa",
+          "raw_ref": "fixture://amazon-mx-self/pending",
+          "expected_count": 1,
+          "observed_count": 1,
+          "pagination": {"complete": true, "pages": [1]}
+        }
+      ],
+      "orders": [
+        {
+          "platform": "amazon",
+          "account": "mx",
+          "id": "AMZ-MX-SELF-INTERNAL",
+          "visible_id": "AMZ-MX-SELF-VISIBLE",
+          "client": "Cliente fixture MX",
+          "modality": "self",
+          "action": "ship",
+          "state": "pending",
+          "deadline": {
+            "raw": "2026-11-19T12:00:00-07:00",
+            "timezone": "America/Vancouver",
+            "local_date": "2026-11-19",
+            "display": "verified"
+          },
+          "first_seen_at": "2026-11-18T18:06:00-07:00",
+          "payment_pending": true,
+          "lines": [
+            {
+              "id": "AMZ-MX-SELF-LINE-1",
+              "sku": "FIXTURE-MX-SELF-SKU",
+              "internal_sku": null,
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "amazon_us_self": {
+    "returncode": 0,
+    "stdout": {
+      "received_at": "2026-11-18T18:33:00-07:00",
+      "durable": true,
+      "checks": [
+        {
+          "name": "unshipped",
+          "ok": true,
+          "verified": "Vista ficticia completa",
+          "raw_ref": "fixture://amazon-us-self/unshipped",
+          "expected_count": 1,
+          "observed_count": 1,
+          "pagination": {"complete": true, "pages": [1]}
+        },
+        {
+          "name": "pending",
+          "ok": true,
+          "verified": "Vista ficticia completa",
+          "raw_ref": "fixture://amazon-us-self/pending",
+          "expected_count": 1,
+          "observed_count": 1,
+          "pagination": {"complete": true, "pages": [1]}
+        }
+      ],
+      "orders": [
+        {
+          "platform": "amazon",
+          "account": "us",
+          "id": "AMZ-US-SELF-INTERNAL",
+          "visible_id": "AMZ-US-SELF-VISIBLE",
+          "client": "Cliente fixture US",
+          "modality": "self",
+          "action": "ship",
+          "state": "pending",
+          "deadline": {
+            "raw": "2026-11-19T09:00:00-08:00",
+            "timezone": "America/Vancouver",
+            "local_date": "2026-11-19",
+            "display": "verified"
+          },
+          "first_seen_at": "2026-11-18T18:07:00-07:00",
+          "lines": [
+            {
+              "id": "AMZ-US-SELF-LINE-1",
+              "sku": "FIXTURE-US-SELF-SKU",
+              "internal_sku": "FIXTURE-US-SELF-INTERNAL-SKU",
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "amazon_seller_flex": {
+    "returncode": 0,
+    "stdout": {
+      "received_at": "2026-11-18T18:34:00-07:00",
+      "durable": true,
+      "checks": [
+        {
+          "name": "flex_all",
+          "ok": true,
+          "verified": "Vista FLEX-ALL ficticia completa",
+          "raw_ref": "fixture://amazon-seller-flex/flex-all",
+          "expected_count": 1,
+          "observed_count": 1,
+          "pagination": {"complete": true, "pages": [1]}
+        }
+      ],
+      "orders": [
+        {
+          "platform": "amazon",
+          "account": "mx",
+          "id": "AMZ-FLEX-INTERNAL",
+          "visible_id": "AMZ-FLEX-VISIBLE",
+          "client": "Cliente fixture Flex",
+          "modality": "flex",
+          "action": "waiting_for_pickup",
+          "state": "pending",
+          "deadline": {
+            "raw": "2026-11-19T11:00:00-07:00",
+            "timezone": "America/Vancouver",
+            "local_date": "2026-11-19",
+            "display": "verified"
+          },
+          "first_seen_at": "2026-11-18T18:08:00-07:00",
+          "lines": [
+            {
+              "id": "AMZ-FLEX-LINE-1",
+              "sku": "FIXTURE-FLEX-SKU",
+              "internal_sku": "FIXTURE-FLEX-INTERNAL-SKU",
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "ml_pack": {
+    "returncode": 0,
+    "stdout": {
+      "received_at": "2026-11-18T18:35:00-07:00",
+      "durable": true,
+      "checks": [
+        {
+          "name": "to_pack",
+          "ok": true,
+          "verified": "Panel ficticio por empacar completo",
+          "raw_ref": "fixture://ml/to-pack",
+          "expected_count": 1,
+          "observed_count": 1,
+          "pagination": {"complete": true, "pages": [1]}
+        }
+      ],
+      "orders": [
+        {
+          "platform": "mercado_libre",
+          "account": "mx",
+          "id": "ML-INTERNAL-PACK",
+          "visible_id": "PANEL-PACK",
+          "client": "Cliente fixture ML Pack",
+          "modality": "ml",
+          "action": "pack",
+          "state": "pending",
+          "deadline": {
+            "raw": "2026-11-19T12:00:00-06:00",
+            "timezone": "America/Mexico_City",
+            "local_date": "2026-11-19",
+            "display": "verified"
+          },
+          "first_seen_at": "2026-11-18T18:09:00-07:00",
+          "lines": [
+            {
+              "id": "ML-PACK-LINE-1",
+              "sku": "FIXTURE-ML-PACK-SKU",
+              "internal_sku": "FIXTURE-ML-PACK-INTERNAL-SKU",
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "ml_confirm": {
+    "returncode": 0,
+    "stdout": {
+      "received_at": "2026-11-18T18:36:00-07:00",
+      "durable": true,
+      "checks": [
+        {
+          "name": "to_confirm",
+          "ok": true,
+          "verified": "Panel ficticio por confirmar completo",
+          "raw_ref": "fixture://ml/to-confirm",
+          "expected_count": 1,
+          "observed_count": 1,
+          "pagination": {"complete": true, "pages": [1]}
+        }
+      ],
+      "orders": [
+        {
+          "platform": "mercado_libre",
+          "account": "mx",
+          "id": "ML-INTERNAL-CONFIRM",
+          "visible_id": "PANEL-CONFIRM",
+          "client": "Cliente fixture ML Confirm",
+          "modality": "ml",
+          "action": "confirm",
+          "state": "pending",
+          "deadline": {
+            "raw": "2026-11-19T13:00:00-06:00",
+            "timezone": "America/Mexico_City",
+            "local_date": "2026-11-19",
+            "display": "verified"
+          },
+          "first_seen_at": "2026-11-18T18:10:00-07:00",
+          "lines": [
+            {
+              "id": "ML-CONFIRM-LINE-1",
+              "sku": "FIXTURE-ML-CONFIRM-SKU",
+              "internal_sku": null,
+              "quantity": 3
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
