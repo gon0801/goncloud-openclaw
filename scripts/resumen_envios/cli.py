@@ -1,19 +1,38 @@
 from __future__ import annotations
 
 import argparse
+from datetime import date, datetime
 import json
 import os
 from pathlib import Path
 import sys
+from zoneinfo import ZoneInfo
 
 from .delivery import FakeTransportHub
-from .domain import SourceReport
+from .domain import SourceReport, parse_instant
 from .history import apply_history
+from .live_history import DEFAULT_STATE_DIR, preview_live, run_live
 from .service import CutService
 from .store import Store
 
 
+CUT_KINDS = ("principal", "temprano", "ultimo")
+LOCAL_TIMEZONE = ZoneInfo("America/Vancouver")
+
+
 def parser() -> argparse.ArgumentParser:
+    result = argparse.ArgumentParser(description="Ejecución de resúmenes de envíos")
+    modes = result.add_subparsers(dest="mode", required=True)
+    for mode in ("preview-live", "run-live"):
+        mode_parser = modes.add_parser(mode)
+        mode_parser.add_argument("kind", choices=CUT_KINDS)
+        mode_parser.add_argument("--state-dir", type=Path, default=DEFAULT_STATE_DIR)
+        mode_parser.add_argument("--local-date")
+        mode_parser.add_argument("--at", dest="scheduled_at")
+    return result
+
+
+def legacy_parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description="Vista previa aislada de resúmenes de envíos")
     result.add_argument("fixture", type=Path)
     result.add_argument("--db", required=True, type=Path)
@@ -23,8 +42,35 @@ def parser() -> argparse.ArgumentParser:
     return result
 
 
-def main() -> int:
-    args = parser().parse_args()
+def _live_cut(args: argparse.Namespace) -> dict:
+    scheduled_at = args.scheduled_at or datetime.now(LOCAL_TIMEZONE).isoformat()
+    instant = parse_instant(scheduled_at)
+    local_date = args.local_date or instant.astimezone(LOCAL_TIMEZONE).date().isoformat()
+    date.fromisoformat(local_date)
+    return {
+        "kind": args.kind,
+        "local_date": local_date,
+        "scheduled_at": scheduled_at,
+    }
+
+
+def _live_main(argv: list[str]) -> int:
+    args = parser().parse_args(argv)
+    if args.mode == "preview-live" and os.environ.get("RESUMEN_ENVIOS_LIVE_READONLY") != "1":
+        print(
+            "RESUMEN_ENVIOS_LIVE_READONLY=1 es obligatorio para preview-live",
+            file=sys.stderr,
+        )
+        return 2
+    cut = _live_cut(args)
+    operation = preview_live if args.mode == "preview-live" else run_live
+    result = operation(cut, args.state_dir)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _legacy_main(argv: list[str]) -> int:
+    args = legacy_parser().parse_args(argv)
     if os.environ.get("RESUMEN_ENVIOS_DRYRUN") != "1":
         print("RESUMEN_ENVIOS_DRYRUN=1 es obligatorio; no hay transportes reales", file=sys.stderr)
         return 2
@@ -47,6 +93,13 @@ def main() -> int:
         return 0
     finally:
         store.close()
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments and arguments[0] in {"preview-live", "run-live"}:
+        return _live_main(arguments)
+    return _legacy_main(arguments)
 
 
 if __name__ == "__main__":
