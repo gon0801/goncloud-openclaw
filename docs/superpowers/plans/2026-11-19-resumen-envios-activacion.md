@@ -226,9 +226,9 @@ Run on the Mac mini, without email, Telegram, photos or order writes:
 
 ```bash
 cd /Users/gon/dev/goncloud-openclaw
-RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live principal --state-dir /tmp/resumen-envios-preview-principal
-RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live temprano --state-dir /tmp/resumen-envios-preview-temprano
-RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live ultimo --state-dir /tmp/resumen-envios-preview-ultimo
+RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live principal --state-dir /Users/gon/.openclaw-state/resumen-envios/previews/principal
+RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live temprano --state-dir /Users/gon/.openclaw-state/resumen-envios/previews/temprano
+RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live ultimo --state-dir /Users/gon/.openclaw-state/resumen-envios/previews/ultimo
 ```
 
 Expected: all six sources have explicit status. Every visible panel count is reconciled or marked incomplete. Partial output says `Resumen parcial`; incomplete output never says `sin pedidos`.
@@ -267,7 +267,9 @@ git commit -m "test(resumen-envios): validar vistas previas reales"
 Run focused and standard tests, adjudicate automatic review findings by reproducing them, merge the PR and update the source checkout:
 
 ```bash
-ssh gon@100.73.187.5 'set -e; src=/Users/gon/dev/goncloud-openclaw; sha=$(gh pr view --head resumen-envios/activacion --json mergeCommit --jq .mergeCommit.oid); [ "$(git -C "$src" rev-parse --abbrev-ref HEAD)" = main ]; [ -z "$(git -C "$src" status --porcelain)" ]; git -C "$src" fetch origin main; [ "$(git -C "$src" rev-parse origin/main)" = "$sha" ]; git -C "$src" merge --ff-only "$sha"; [ "$(git -C "$src" rev-parse HEAD)" = "$sha" ]'
+MERGE_SHA=$(gh pr view --head resumen-envios/activacion --json mergeCommit --jq .mergeCommit.oid)
+export MERGE_SHA
+ssh gon@100.73.187.5 'set -e; src=/Users/gon/dev/goncloud-openclaw; sha='"$MERGE_SHA"'; [ "$(git -C "$src" rev-parse --abbrev-ref HEAD)" = main ]; [ -z "$(git -C "$src" status --porcelain)" ]; git -C "$src" fetch origin main; [ "$(git -C "$src" rev-parse origin/main)" = "$sha" ]; git -C "$src" merge --ff-only "$sha"; [ "$(git -C "$src" rev-parse HEAD)" = "$sha" ]'
 ```
 
 Expected: `SHA_PRESENTE=$sha` and the 29+new tests pass on that checkout.
