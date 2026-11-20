@@ -252,15 +252,18 @@ class CredentialHelperTest(unittest.TestCase):
         self.assertTrue(all("dummy" not in part for part in argv))
         self.assertIn("def main()", source)
 
-    def test_psql_command_has_no_privilege_elevation(self):
+    def test_psql_command_uses_only_authorized_elevated_select(self):
         calls = []
         def runner(argv, input, capture_output, text, timeout):
             calls.append(argv)
             return subprocess.CompletedProcess(argv, 0, stdout="1\n", stderr="")
 
         credential_helper.psql_ro("SELECT id FROM res_company", "db-dummy", runner)
-        self.assertNotIn("sudo", calls[0])
-        self.assertEqual("docker", calls[0][0])
+        self.assertEqual(
+            ["sudo", "-n", "docker", "exec", "-i", "odoo-db-1"],
+            calls[0][:6],
+        )
+        self.assertIn("SELECT id FROM res_company", calls[0])
 
     def test_helper_rejects_non_select_sql(self):
         with self.assertRaises(ValueError):

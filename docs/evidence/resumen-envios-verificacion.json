@@ -86,8 +86,8 @@
     },
     "seguridad_de_fuentes": {
       "amazon_flex": "amazon_readonly.py; ClawBrowser serializado con navigate/evaluate; reanudación atómica; 103/103 detalles; paginación Flex incompleta por evaluate/repetición",
-      "ml_pack": "histórico: API 19/19 e incomplete por plazo; actual: SELECT docker exec sin sudo devolvió incomplete por permiso; sin ruta privilegiada",
-      "ml_confirm": "histórico: API 19/19 y complete_empty; actual: SELECT docker exec sin sudo devolvió incomplete por permiso; sin ruta privilegiada",
+      "ml_pack": "SELECT elevado exacto autorizado funciona; evidencia viva 19/19; incomplete solo por plazo; operación parcial permitida sin envíos desconocidos",
+      "ml_confirm": "SELECT elevado exacto autorizado funciona; evidencia viva 19/19 y complete_empty; sin recolección innecesaria",
       "captura": "timeout; siete vistas presentes; detalles Flex parciales; no se declara completitud"
     },
     "comandos_preview": [
@@ -313,11 +313,35 @@
       },
       "task5": "no ejecutado; Flex sin paginación completa y MX/US con campos pendientes"
     },
+    "fix_round_5_authorized_ml_credential": {
+      "autorizacion": "David autoriza sudo -n docker exec solo para el SELECT ya revisado en ml_odoo_credential_helper.py; ninguna otra operación elevada",
+      "helper_sha256": "7ba7d0c4851372ecf6f4890fdc978af73c9225f0bc4f779ac6f73c1ecc8a2ce8",
+      "comando": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/Users/gon/.openclaw-state/resumen-envios/task4-validation-20261119-dn/code python3 /Users/gon/.openclaw-state/resumen-envios/task4-validation-20261119-dn/run_ml_credential_authorized.py",
+      "resultado": {
+        "status": "ok",
+        "query": "authorized_exact_SELECT",
+        "seller_format_validated": true,
+        "token_format_validated": true,
+        "credentials_printed": false,
+        "refresh_called": false,
+        "writes_chmod_order_changes": false
+      },
+      "datos_vivos_existentes": {
+        "recoleccion_repetida": false,
+        "expected_observed": "19/19",
+        "ml_pack": "1 pedido undetermined por plazo ausente; source=incomplete",
+        "ml_confirm": "complete_empty",
+        "excluded": 18,
+        "identity_matches_evidence": true
+      },
+      "unknown_shipment_states": "siguen undetermined; assessment.eligible=0 en la regresión con plazo válido",
+      "operacion_parcial": "permitida por spec; ningún pedido desconocido se envía",
+      "task5": "no ejecutado"
+    },
     "evidencia_redactada": "docs/evidence/resumen-envios-activacion-preview.json",
     "redaccion": {"amazon_id_completo": false, "urls": false, "secuencias_numericas_de_id": false, "clientes": false, "tokens_o_chat_ids": false}
   },
   "no_verificado": [
-    "acceso_actual_credencial_ml_sin_elevacion",
     "plazo_del_pedido_ml_pack_en_vivo",
     "plazos_mx_us_self_y_paginacion_flex",
     "muestras_reales_delivered_cancelled_easy_no_presentes",
