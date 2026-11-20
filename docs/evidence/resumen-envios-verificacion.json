@@ -85,7 +85,7 @@
       "task4_executions": 0
     },
     "seguridad_de_fuentes": {
-      "amazon_flex": "copia temporal de census_sc_cli.py; hash 260bca01bb95fce50d2950d78da40ff438fe4a29ac4ccab3efe0779ff6888002; solo navigate/evaluate y escrituras en snapshot",
+      "amazon_flex": "amazon_readonly.py; ClawBrowser serializado con navigate/evaluate; reanudación atómica; 103/103 detalles; paginación Flex incompleta por evaluate/repetición",
       "ml_pack": "histórico: API 19/19 e incomplete por plazo; actual: SELECT docker exec sin sudo devolvió incomplete por permiso; sin ruta privilegiada",
       "ml_confirm": "histórico: API 19/19 y complete_empty; actual: SELECT docker exec sin sudo devolvió incomplete por permiso; sin ruta privilegiada",
       "captura": "timeout; siete vistas presentes; detalles Flex parciales; no se declara completitud"
@@ -97,18 +97,19 @@
       "RESUMEN_ENVIOS_LIVE_READONLY=1 python3 -m scripts.resumen_envios.cli preview-live ultimo --state-dir /Users/gon/.openclaw-state/resumen-envios/previews/ultimo --collector-config /Users/gon/.openclaw-state/resumen-envios/task4-validation-20261119-dn/collectors.json"
     ],
     "resultados_preview": {
-      "principal_brief": {"state": "collecting", "exit": 0, "outbox": 0, "stdout_sha256": "f7e7c57f3a593ded247838b4a97071be16036dce425c57fd596a251938237491"},
-      "principal_sellado": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "bade1370c9cea42449af42b6dc9c37ce6706fd65207d350ccea166100f2e8e86"},
-      "temprano": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "d046f8bcfbfeae536e219de3dbc9d272b8f30d1bd868c24349bcd83550b7c753"},
-      "ultimo": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "493dca8f0b7f3e1f141d0ff81da760c0c439600256d1e98fd7f0e56c142ded6e"},
+      "principal_brief": {"state": "collecting", "exit": 0, "outbox": 0, "stdout_sha256": "a1b2bffdd45fbb4d772ccbf989fef8579bdc6a208c82371cc83e06fdc729d45d"},
+      "principal_sellado": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "b6b0f2951d4fdbbc611af7c98aa58d470574015d4ad6c8c062bd1f998d79dad8"},
+      "temprano": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "a4f5f5ef5ff22ae9cbcb49639526e62d3fab3eca9122ce689b3a4c4b318cd1c3"},
+      "ultimo": {"state": "partial", "exit": 0, "outbox": 0, "stdout_sha256": "dfe1c954a7a6c3999575be800a82c259d7bf5b8e4983a06108304c613968dbe2"},
       "fuentes_explicit_status": 6,
       "all_sources_incomplete": false,
-      "decisions": {"undetermined": 8, "eligible": 0},
-      "decision_reason": "plazo_impide_confirmar_elegibilidad",
+      "decisions": {"undetermined": 3, "excluded": 4, "eligible": 2},
+      "decision_reason": "3 plazo_impide_confirmar_elegibilidad; 4 fuera_del_corte_principal; 2 vence_siguiente_dia_despacho",
       "real_excluded_delivered_to_carrier": 45,
       "real_excluded_ml_shipped_delivered": 18,
       "real_excluded_total": 63,
-      "planned_cut_notices_per_cut": 2,
+      "planned_cut_notices_per_cut": 0,
+      "reconciliation_issues_per_cut": 6,
       "incomplete_empty_notice_units": 0,
       "attempts": 0,
       "real_deliveries": 0
@@ -122,8 +123,9 @@
     "pruebas": {
       "history_cli": "Ran 21 tests; OK",
       "nucleo": "Ran 29 tests; OK; tres previews fixtures OK",
-      "fuentes_canales": "Ran 51 tests; OK (incluye 8 ML read-only)",
+      "fuentes_canales": "Ran 59 tests; OK (incluye 8 ML y 8 Amazon read-only)",
       "ml_readonly": "Ran 8 tests; OK; ruff All checks passed",
+      "amazon_readonly": "Ran 8 tests; OK; ruff All checks passed",
       "legado": "COMPARACION_REPRODUCIDA",
       "adaptador_temporal": "normalizacion, bloqueo ML y redaccion OK",
       "estandar_comando": "bash tests/run.sh",
@@ -234,14 +236,91 @@
       "evidencia_viva": "sin cambios; 19/19 es evidencia histórica de round 2 y no certifica acceso actual sin sudo",
       "task5": "blocked: acceso ML actual sin elevación incompleto; además persiste plazo ausente"
     },
+    "fix_round_4": {
+      "colector": {
+        "modulo": "scripts/resumen_envios/amazon_readonly.py",
+        "sha256": "d79208812774993d1ed9ef3598a354e90f7ba78cac06e7374c312b448edc0103",
+        "operaciones": "solo claw browser navigate/evaluate/tabs serializados; siguiente Flex dentro de evaluate; ninguna acción de pedido",
+        "reanudacion": "archivos atómicos; se conservaron 17 páginas previas y cada nuevo resultado al llegar"
+      },
+      "captura": {
+        "verified_views": 7,
+        "missing_views": 1,
+        "verified_details": 103,
+        "missing_details": 0,
+        "pending": [
+          {"scope": "FLEX-ALL", "reason": "browser evaluate failed"},
+          {"scope": "FLEX-ALL", "reason": "paginación sin pedidos nuevos"}
+        ],
+        "finished_at": "2026-11-20T00:16:09.718022+00:00"
+      },
+      "fuentes": {
+        "amazon_mx_easy": {
+          "status": "complete_empty",
+          "orders": 1,
+          "guides": "1/1",
+          "details": "1/1",
+          "actions": "1/1",
+          "decision": "excluded por fuera_del_corte_principal",
+          "raw_sha256": "8cf682bfae1ecc54e58127a29899087379b15680e4fa4051af6b5ffd187604d6",
+          "evidence_sha256": "dc3571aa67d31aa5988610587b497e171372fbf2f9008bab7f089ba70c0908b3"
+        },
+        "amazon_mx_self": {
+          "status": "incomplete",
+          "orders": 1,
+          "pending": "1/1",
+          "details": "1/1",
+          "content_defect_orders": 0,
+          "pending_reason": "plazo no proporcionado por plataforma",
+          "raw_sha256": "18006a0100c7a3c9b4b591b1a35356ae2f8a12efd2f651e705ece2bb61805adb",
+          "evidence_sha256": "c71ca0e5bdf5bc398d8975ee921663861fc7a8f6f4b016b4d4c5d270469d6734"
+        },
+        "amazon_us_self": {
+          "status": "incomplete",
+          "orders": 1,
+          "pending": "1/1",
+          "details": "1/1",
+          "content_defect_orders": 1,
+          "pending_reason": "plazo y cantidad no disponibles",
+          "raw_sha256": "ca802f0fc7727980935c2e303aef8e70d484a752fd049fad4abbfc6b06806d96",
+          "evidence_sha256": "5e09665a74d949d97b5891264724ef13fb536942a24d1b5977e9292d0a91ded7"
+        },
+        "amazon_seller_flex": {
+          "status": "incomplete",
+          "orders": 5,
+          "details": "100/100",
+          "actions": "50/50",
+          "content_defect_orders": 0,
+          "pending_reason": "paginación sin pedidos nuevos; evaluate fallido",
+          "decision_counts": {"eligible": 2, "excluded": 3},
+          "raw_sha256": "f4a0cbd7359f936c6288b54e8abe655d0d68fcc4a2611a2f8fb53e16061028f3",
+          "evidence_sha256": "a50df801c82a759dc4445a5e2e29078fc048a0a226817c95222279ef6343735b"
+        }
+      },
+      "preview_regeneration": {
+        "principal_brief_sha256": "a1b2bffdd45fbb4d772ccbf989fef8579bdc6a208c82371cc83e06fdc729d45d",
+        "principal_sha256": "b6b0f2951d4fdbbc611af7c98aa58d470574015d4ad6c8c062bd1f998d79dad8",
+        "temprano_sha256": "a4f5f5ef5ff22ae9cbcb49639526e62d3fab3eca9122ce689b3a4c4b318cd1c3",
+        "ultimo_sha256": "dfe1c954a7a6c3999575be800a82c259d7bf5b8e4983a06108304c613968dbe2",
+        "ml_unchanged": true,
+        "decision_counts": {"undetermined": 3, "excluded": 4, "eligible": 2},
+        "excluded_total": 63,
+        "units": 0,
+        "reconciliation_issues": 6,
+        "attempts": 0,
+        "outbox": 0,
+        "real_deliveries": 0
+      },
+      "task5": "no ejecutado; Flex sin paginación completa y MX/US con campos pendientes"
+    },
     "evidencia_redactada": "docs/evidence/resumen-envios-activacion-preview.json",
     "redaccion": {"amazon_id_completo": false, "urls": false, "secuencias_numericas_de_id": false, "clientes": false, "tokens_o_chat_ids": false}
   },
   "no_verificado": [
     "acceso_actual_credencial_ml_sin_elevacion",
     "plazo_del_pedido_ml_pack_en_vivo",
-    "conciliacion_completa_de_plazos_y_lineas_nativas_amazon_flex",
-    "muestras_reales_cancelled_shipped_y_accion_easy_ship_sin_pedidos_easy",
+    "plazos_mx_us_self_y_paginacion_flex",
+    "muestras_reales_delivered_cancelled_easy_no_presentes",
     "gmail_o_telegram_reales",
     "margen_real_09_00_frente_a_11_00_por_falta_de_preparacion_y_recolecciones",
     "interpretacion_exhaustiva_de_todos_los_registros_historicos"
