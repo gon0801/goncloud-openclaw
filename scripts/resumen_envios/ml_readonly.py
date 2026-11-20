@@ -271,7 +271,6 @@ class MercadoLibreCollector:
         total = None
         complete = True
         defects = []
-        window = cut_at - timedelta(days=7)
         offset = 0
         while True:
             query = urlencode(
@@ -281,7 +280,6 @@ class MercadoLibreCollector:
                     "sort": "date_desc",
                     "limit": PAGE_LIMIT,
                     "offset": offset,
-                    "order.date_created.from": window.isoformat(),
                 }
             )
             payload = _get_json("/orders/search?" + query, token, self.opener)
@@ -307,10 +305,10 @@ class MercadoLibreCollector:
                 except ApiFailure:
                     defects.append("fila de búsqueda inválida")
                     continue
-                if window <= created <= cut_at:
+                if created <= cut_at:
                     entries[native_id] = item["date_created"]
                 else:
-                    defects.append("orden fuera de ventana en respuesta API")
+                    defects.append("orden posterior al corte en respuesta API")
             if not results:
                 break
             offset += PAGE_LIMIT
