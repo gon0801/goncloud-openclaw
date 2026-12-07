@@ -102,7 +102,7 @@ Z=scripts/mac/agent-tmux-shell.zsh
 [ -f "$Z" ] || fail "falta $Z"
 if command -v zsh >/dev/null; then
   zsh -n "$Z" || fail "$Z no parsea"
-  for tool in claude glm deepseek kimi-claude kimi muse codex; do
+  for tool in claude glm deepseek kimi-claude kimi muse codex agy; do
     grep -qE "AGENT_TMUX_TOOLS=\(.*\b$tool\b" "$Z" || fail "$Z: falta $tool en AGENT_TMUX_TOOLS"
   done
   out=$(zsh -c "source $PWD/$Z; whence -w glm deepseek kimi-claude" 2>&1)
@@ -117,6 +117,12 @@ if command -v zsh >/dev/null; then
   out=$(zsh -c "$ZR; TMUX=1 claude; claude --version; unset AGENT_TMUX_ASSUME_TTY; claude </dev/null" 2>&1)
   [ "$(printf '%s\n' "$out" | grep -c REAL-CLAUDE)" -eq 3 ] || fail "dentro de tmux / one-shot / sin tty debe correr el tool real: $out"
   printf '%s\n' "$out" | grep -q LAUNCHER && fail "dentro de tmux / one-shot / sin tty no debe ir al launcher: $out"
+  # agy (Antigravity CLI): una pregunta suelta (--prompt) o un subcomando (conversations, acp) corre directo.
+  printf '#!/bin/sh\necho REAL-AGY\n' > "$T/bin/agy"; chmod +x "$T/bin/agy"
+  out=$(cd "$T" && unset TMUX && zsh -c "$ZR; agy --dangerously-skip-permissions" 2>&1)
+  printf '%s\n' "$out" | grep -q "LAUNCHER agy .* --dangerously-skip-permissions" || fail "fuera de tmux, agy no fue al launcher: $out"
+  out=$(zsh -c "$ZR; agy --prompt hola; agy conversations list; agy acp; agy agents" 2>&1)
+  [ "$(printf '%s\n' "$out" | grep -c REAL-AGY)" -eq 4 ] || fail "agy one-shot/subcomando debe correr el tool real: $out"
   echo "ok (4b): tmux.conf con mouse; las funciones de shell rutean a tmux solo fuera de tmux e interactivo"
 else
   echo "SKIP (4b): sin zsh en esta maquina"
