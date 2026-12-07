@@ -1,4 +1,4 @@
-# agent-tmux-shell.zsh: make every CLI agent (claude, glm, deepseek, kimi, muse, codex, …) open inside a
+# agent-tmux-shell.zsh: make every CLI agent (claude, glm, deepseek, kimi, muse, codex, agy, …) open inside a
 # named tmux session by default (via agent-tmux.sh), so David never has to type the wrapper.
 # Install: cp scripts/mac/agent-tmux-shell.zsh ~/bin/ && add `source ~/bin/agent-tmux-shell.zsh`
 # to ~/.zshrc. Source of truth lives in the repo (scripts/mac/).
@@ -22,7 +22,8 @@ _agent_tmux_run() {
   local a
   for a in "$@"; do
     case $a in
-      -p|--print|--version|-v|-h|--help|exec|login|logout|update|mcp|config|doctor)
+      -p|--print|--prompt|--version|-v|-h|--help|exec|login|logout|update|mcp|config|doctor|\
+      acp|agents|changelog|conversations|install|mic-serve)
         command "$tool" "$@"; return ;;
     esac
   done
@@ -31,7 +32,7 @@ _agent_tmux_run() {
 
 # Every CLI agent David launches by hand, including his own launchers in ~/bin (glm, deepseek,
 # kimi-claude wrap `claude` against another provider). Add a name here when a new one appears.
-AGENT_TMUX_TOOLS=(claude glm deepseek kimi-claude kimi muse codex cursor-agent grok opencode qwen dsh)
+AGENT_TMUX_TOOLS=(claude glm deepseek kimi-claude kimi muse codex cursor-agent grok opencode qwen dsh agy)
 for _t in "${AGENT_TMUX_TOOLS[@]}"; do
   eval "${_t}() { _agent_tmux_run ${_t} \"\$@\"; }"
 done
