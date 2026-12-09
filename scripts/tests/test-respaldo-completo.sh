@@ -9,7 +9,7 @@
 #   2. Extras: los plists ai.openclaw.* y ai.goncloud.* sí, otros no; sin sockets; lo que
 #      falta queda anotado en el log y en RESPALDO-EXTRAS.txt; incluye este script; la
 #      nota trae las versiones de OpenClaw y node.
-#   3. En la Mac quedan los 2 más nuevos de cada tipo.
+#   3. En la Mac queda solo el más nuevo de cada tipo (el servidor y restic guardan el resto).
 #   4. Una subida que falla se reintenta alternando servidores y a la tercera va.
 #   5. Sin más intentos: sale 1, avisa una vez por `openclaw message send` con la causa de
 #      los dos archivos, y deja los archivos locales.
@@ -151,8 +151,12 @@ for d in 20261011 20261012 20261013; do
   for t in backup extras; do printf 'viejo\n' > "$L/openclaw-$t-$d.tar.gz"; done
 done
 correr || fail "la corrida con archivos viejos falló"
-[ "$(cd "$L" && ls openclaw-* | tr '\n' ' ')" = "openclaw-backup-20261013.tar.gz openclaw-backup-$F.tar.gz openclaw-extras-20261013.tar.gz openclaw-extras-$F.tar.gz " ] \
-  || fail "no quedaron los 2 más nuevos de cada tipo: $(ls "$L" | tr '\n' ' ')"
+[ "$(cd "$L" && ls openclaw-* | tr '\n' ' ')" = "openclaw-backup-$F.tar.gz openclaw-extras-$F.tar.gz " ] \
+  || fail "no quedó solo el más nuevo de cada tipo: $(ls "$L" | tr '\n' ' ')"
+for t in backup extras; do printf 'viejo\n' > "$L/openclaw-$t-20261014.tar.gz"; done
+correr RC_GUARDAR=0 || fail "la corrida con RC_GUARDAR=0 falló"
+[ "$(cd "$L" && ls openclaw-* | tr '\n' ' ')" = "openclaw-backup-$F.tar.gz openclaw-extras-$F.tar.gz " ] \
+  || fail "RC_GUARDAR=0 no se trató como 1: $(ls "$L" | tr '\n' ' ')"
 
 # 4
 : > "$SB/ssh-llamadas"

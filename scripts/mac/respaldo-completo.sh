@@ -9,8 +9,9 @@
 # Sube los dos a clawbackup@gonserver, cuyo command= forzado es
 # `recibe-respaldo openclaw` (scripts/gonserver/): el nombre va como comando remoto, los
 # datos por stdin, y el servidor contesta el sha256 que guardó. Cada subida tiene 3
-# intentos con tope de tiempo, alternando WireGuard y Tailscale. Guarda los 2 más nuevos
-# de cada uno en la Mac. Una corrida que falla avisa por Telegram; una que sale bien, no.
+# intentos con tope de tiempo, alternando WireGuard y Tailscale. En la Mac guarda solo el
+# más nuevo de cada uno, para reintentar si la subida falla: las copias de verdad son las
+# del servidor y restic. Una corrida que falla avisa por Telegram; una que sale bien, no.
 #
 # Corre con el bash 3.2 de macOS. Todo lo de afuera se cambia por entorno para probarlo
 # sin red (scripts/tests/test-respaldo-completo.sh).
@@ -26,9 +27,11 @@ RC_LLAVE="${RC_LLAVE:-$HOME/.ssh/claw_goncloud}"
 RC_SSH="${RC_SSH:-ssh}"
 RC_INTENTOS="${RC_INTENTOS:-3}"
 RC_ESPERA="${RC_ESPERA:-60}"              # segundos entre intentos de subida
-RC_TOPE="${RC_TOPE:-1800}"                # segundos por intento de subida (3.9 GB ~ 8 min)
-RC_TOPE_CREAR="${RC_TOPE_CREAR:-1800}"    # segundos para `backup create` (medido: 143 s)
-RC_GUARDAR="${RC_GUARDAR:-2}"             # archivos de cada tipo que se quedan en la Mac
+RC_TOPE="${RC_TOPE:-1800}"                # segundos por intento de subida (9.6 GB ~ 20 min)
+RC_TOPE_CREAR="${RC_TOPE_CREAR:-7200}"    # segundos para `backup create` (medido: ~1900 s, 9.6 GB, dic-2026)
+RC_GUARDAR="${RC_GUARDAR:-1}"             # archivos de cada tipo que se quedan en la Mac
+# Con 0 la poda borraría también el del día, aunque su subida haya fallado.
+[ "$RC_GUARDAR" -ge 1 ] 2>/dev/null || RC_GUARDAR=1
 RC_TELEGRAM="${RC_TELEGRAM:-6470689715}"
 RC_FECHA="${RC_FECHA:-$(date +%Y%m%d)}"
 
