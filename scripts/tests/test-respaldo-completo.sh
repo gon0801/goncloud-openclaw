@@ -153,6 +153,10 @@ done
 correr || fail "la corrida con archivos viejos falló"
 [ "$(cd "$L" && ls openclaw-* | tr '\n' ' ')" = "openclaw-backup-$F.tar.gz openclaw-extras-$F.tar.gz " ] \
   || fail "no quedó solo el más nuevo de cada tipo: $(ls "$L" | tr '\n' ' ')"
+for t in backup extras; do printf 'viejo\n' > "$L/openclaw-$t-20261014.tar.gz"; done
+correr RC_GUARDAR=0 || fail "la corrida con RC_GUARDAR=0 falló"
+[ "$(cd "$L" && ls openclaw-* | tr '\n' ' ')" = "openclaw-backup-$F.tar.gz openclaw-extras-$F.tar.gz " ] \
+  || fail "RC_GUARDAR=0 no se trató como 1: $(ls "$L" | tr '\n' ' ')"
 
 # 4
 : > "$SB/ssh-llamadas"

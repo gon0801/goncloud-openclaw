@@ -128,7 +128,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ai.goncloud.respaldo-com
 launchctl kickstart gui/$(id -u)/ai.goncloud.respaldo-completo
 ```
 
-La corrida tarda unos 4 minutos: alrededor de 1 minuto para `backup create` (medido el 2026-10-15 con `respaldos` fuera: 64 s, 1.0 GB) y unos 2 minutos de subida a ~63 Mbps. Termina bien cuando la última línea del log dice `terminado sin fallas` y gonserver tiene los dos archivos del día:
+La corrida tarda cerca de una hora: unos 32 minutos para `backup create`, unos 20 de subida a ~63 Mbps y unos 4 de los extras (medido el 2026-12-09: 9.6 GB). Mientras corre, otro `kickstart` sale 3 por el lock; no lo relances. Termina bien cuando la última línea del log dice `terminado sin fallas` y gonserver tiene los dos archivos del día:
 
 ```sh
 tail -5 ~/Library/Logs/goncloud/respaldo-completo.log
