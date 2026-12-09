@@ -29,7 +29,7 @@ fail() { printf 'FAIL: %s\n' "$1"; exit 1; }
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 # gonserver corre el receptor con dash (/bin/sh): con bash el EXIT corre aun muerto por señal
 # y la prueba 3b pasaría en falso.
-SH="$(command -v dash || echo sh)"
+SH="$(command -v dash)" || fail "falta dash: sin él la prueba 3b no comprueba nada (instálalo o córrela en gonserver)"
 
 SB="$(mktemp -d)"
 MOCK_PID=""
