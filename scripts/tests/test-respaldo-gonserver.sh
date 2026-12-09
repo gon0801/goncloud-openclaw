@@ -5,6 +5,8 @@
 #   1. openclaw: guarda backup y extras, imprime el sha256 del archivo guardado.
 #   2. Nombre fuera de su familia, con ruta o vacío, y familia desconocida: sale 2 sin escribir.
 #   3. Datos que no son gzip o llegan truncados: sale 3 y no queda archivo ni temporal.
+#   3b. Igual si el cliente ya cortó y escribir el error da SIGPIPE.
+#   3c. Los temporales de más de 3 h (subidas muertas) se borran; los recientes se quedan.
 #   4. Retención: 2 de cada prefijo en openclaw (uno no poda al otro); el mismo día reemplaza.
 #   5. hermes: hermes-backup en hermes/ (2) y el nombre viejo claw-backup en claw/ (8).
 #   5b. Fecha del nombre: acepta de hoy-60 a hoy (también cruzando mes y año); fuera de
@@ -25,6 +27,9 @@ R="$REPO/scripts/gonserver/recibe-respaldo"
 V="$REPO/scripts/gonserver/vigila-respaldos"
 fail() { printf 'FAIL: %s\n' "$1"; exit 1; }
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
+# gonserver corre el receptor con dash (/bin/sh): con bash el EXIT corre aun muerto por señal
+# y la prueba 3b pasaría en falso.
+SH="$(command -v dash)" || fail "falta dash: sin él la prueba 3b no comprueba nada (instálalo o córrela en gonserver)"
 
 SB="$(mktemp -d)"
 MOCK_PID=""
@@ -38,7 +43,7 @@ printf 'esto no es gzip\n' > "$SB/basura"
 
 recibir() { # $1 familia, $2 nombre, $3 archivo -> stdout en $SB/out, stderr en $SB/err
   SSH_ORIGINAL_COMMAND="$2" RECIBE_BASE="${BASE_PRUEBA:-$B}" RECIBE_HOY="${HOY:-20261015}" \
-    sh "$R" "$1" < "$3" > "$SB/out" 2> "$SB/err"
+    "$SH" "$R" "$1" < "$3" > "$SB/out" 2> "$SB/err"
 }
 
 # 1
@@ -70,6 +75,29 @@ for malo in basura truncado.tar.gz; do
   ls -A "$B/openclaw" | grep -q '\.tmp' && fail "quedó un temporal tras rechazar $malo"
 done
 [ -s "$SB/out" ] && fail "un rechazo imprimió algo en stdout: $(cat "$SB/out")"
+
+# 3b. El cliente cortó la subida: la conexión ya no tiene quién lea, así que escribir el
+# error en stderr da SIGPIPE. Aun así no queda temporal (antes quedaba uno por intento).
+python3 - "$SH" "$R" "$SB/truncado.tar.gz" "$B" <<'PY' || fail "sin cliente (SIGPIPE en stderr) quedó un temporal o salió 0"
+import os, subprocess, sys
+r, w = os.pipe(); os.close(r)
+env = dict(os.environ, SSH_ORIGINAL_COMMAND="openclaw-backup-20261014.tar.gz", RECIBE_BASE=sys.argv[4], RECIBE_HOY="20261015")
+with open(sys.argv[3], "rb") as entrada:
+    rc = subprocess.run([sys.argv[1], sys.argv[2], "openclaw"], stdin=entrada, stdout=w, stderr=w, env=env).returncode
+os.close(w)
+quedan = [n for n in os.listdir(os.path.join(sys.argv[4], "openclaw")) if ".tmp" in n]
+sys.exit(1 if rc == 0 or quedan else 0)
+PY
+
+# 3c. Un temporal de una subida que murió sin limpiar (SIGKILL, apagón) se borra en la
+# siguiente subida si pasa de 3 h; uno reciente puede ser de otra subida viva y se queda.
+: > "$B/openclaw/.openclaw-backup-20261013.tar.gz.tmp.111"
+: > "$B/openclaw/.openclaw-backup-20261013.tar.gz.tmp.222"
+python3 -c 'import os,sys,time; t=time.time()-4*3600; os.utime(sys.argv[1],(t,t))' "$B/openclaw/.openclaw-backup-20261013.tar.gz.tmp.111"
+recibir openclaw openclaw-extras-20261015.tar.gz "$SB/bueno.tar.gz" || fail "no recibió los extras en 3c"
+[ -e "$B/openclaw/.openclaw-backup-20261013.tar.gz.tmp.111" ] && fail "no borró un temporal de más de 3 h"
+[ -e "$B/openclaw/.openclaw-backup-20261013.tar.gz.tmp.222" ] || fail "borró un temporal reciente"
+rm -f "$B/openclaw/.openclaw-backup-20261013.tar.gz.tmp.222"
 
 # 4
 for d in 01 02 03 04 05 06 07 08 09; do

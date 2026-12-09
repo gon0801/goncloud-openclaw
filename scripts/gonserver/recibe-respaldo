@@ -64,9 +64,14 @@ if ! { ls -1 "$dir" | grep -E "^$prefijo-[0-9]{8}\.tar\.gz\$"; echo "$nombre"; }
     | sort -ru | head -n "$guardar" | grep -qxF "$nombre"; then
   echo "ERROR: '$nombre' es más viejo que los $guardar que se guardan" >&2; exit 5
 fi
+# Temporales de subidas que murieron sin limpiar (SIGKILL, apagón). Una subida viva dura
+# a lo más 30 min (tope del cliente), así que uno de más de 3 h es basura.
+find "$dir" -maxdepth 1 -type f -name '.*.tmp.*' -mmin +180 -exec rm -f {} + 2>/dev/null || true
 tmp="$dir/.$nombre.tmp.$$"
 trap 'rm -f "$tmp"' EXIT
-trap 'exit 1' HUP INT TERM
+# PIPE: si el cliente cortó, escribir el error en stderr da SIGPIPE; dash no corre el EXIT
+# al morir por una señal sin trampa y el temporal (hasta 20 GiB) se quedaba.
+trap 'exit 1' HUP INT TERM PIPE
 head -c "$((MAX + 1))" > "$tmp"
 if [ "$(wc -c < "$tmp" | tr -d ' ')" -gt "$MAX" ]; then
   echo "ERROR: el archivo pasa de $MAX bytes" >&2; exit 4
