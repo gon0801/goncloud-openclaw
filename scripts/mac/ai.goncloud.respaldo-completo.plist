@@ -5,11 +5,12 @@
   (scripts/mac/respaldo-completo.sh). Plantilla: __HOME__ y __NODE_BIN__ se llenan al
   instalar. `openclaw` es un script de node (#!/usr/bin/env node), que el respaldo usa
   para avisar y para anotar la versión, así que el PATH de launchd necesita la carpeta de
-  node. Se instalan también los dos archivos de datos que dicen qué se copia y qué no.
+  node. Se instalan también la limpieza nocturna (limpieza-mini.sh) y los dos archivos de
+  datos que dicen qué se copia y qué no.
   Install, en la Mini como gon:
     NODE_BIN="$(dirname "$(ls -d ~/.openclaw/tools/node-v*/bin/node | tail -1)")"
     mkdir -p ~/bin ~/Library/Logs/goncloud &&
-    cp scripts/mac/respaldo-completo.sh scripts/mac/respaldo-comun.sh \
+    cp scripts/mac/respaldo-completo.sh scripts/mac/respaldo-comun.sh scripts/mac/limpieza-mini.sh \
        scripts/mac/respaldo-raices.txt scripts/mac/respaldo-excluye.txt ~/bin/ &&
     sed -e "s|__HOME__|$HOME|g" -e "s|__NODE_BIN__|$NODE_BIN|g" \
       scripts/mac/ai.goncloud.respaldo-completo.plist > ~/Library/LaunchAgents/ai.goncloud.respaldo-completo.plist &&

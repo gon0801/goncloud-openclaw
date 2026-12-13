@@ -148,12 +148,12 @@ ssh-keygen -t ed25519 -N '' -C "claw-espejo@$(hostname -s)" -f ~/.ssh/claw_mini_
 cat ~/.ssh/claw_mini_espejo.pub
 ```
 
-Después, desde una copia de este repo. Se instalan el script, su librería y los dos archivos de datos; sin ellos el respaldo no arranca:
+Después, desde una copia de este repo. Se instalan el script, su librería, la limpieza nocturna y los dos archivos de datos; sin ellos el respaldo no arranca:
 
 ```sh
 NODE_BIN="$(dirname "$(ls -d ~/.openclaw/tools/node-v*/bin/node | tail -1)")"
 mkdir -p ~/bin ~/Library/Logs/goncloud
-cp scripts/mac/respaldo-completo.sh scripts/mac/respaldo-comun.sh \
+cp scripts/mac/respaldo-completo.sh scripts/mac/respaldo-comun.sh scripts/mac/limpieza-mini.sh \
    scripts/mac/respaldo-raices.txt scripts/mac/respaldo-excluye.txt ~/bin/
 sed -e "s|__HOME__|$HOME|g" -e "s|__NODE_BIN__|$NODE_BIN|g" \
   scripts/mac/ai.goncloud.respaldo-completo.plist > ~/Library/LaunchAgents/ai.goncloud.respaldo-completo.plist

@@ -105,7 +105,9 @@ log "inicio $RC_FECHA"
 # 0. La basura que se acumula sola (limpieza-mini.sh), antes de copiar nada. Nunca frena el respaldo.
 RC_LIMPIEZA="${RC_LIMPIEZA:-$(dirname "$0")/limpieza-mini.sh}"
 if [ -x "$RC_LIMPIEZA" ]; then
-  "$RC_LIMPIEZA" || log "la limpieza falló; sigo con el respaldo"
+  con_tope "${RC_TOPE_LIMPIEZA:-600}" "$RC_LIMPIEZA" || log "la limpieza falló; sigo con el respaldo"
+else
+  log "no está instalada la limpieza ($RC_LIMPIEZA); sigo con el respaldo"
 fi
 
 for archivo in "$RC_RAICES" "$RC_EXCLUYE"; do

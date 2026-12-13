@@ -9,7 +9,7 @@
 # OpenClaw, temporales viejos e imágenes ya enviadas por Telegram.
 #
 # Nada de lo que borra se respalda (respaldo-excluye.txt) y todo se vuelve a crear solo si
-# hace falta. Un directorio que algún proceso tiene abierto no se toca.
+# hace falta. Una copia o un resto que algún proceso tiene abierto no se toca.
 set -uo pipefail
 
 LM_HOME="${LM_HOME:-$HOME}"
@@ -18,7 +18,7 @@ LM_TEMP="${LM_TEMP:-$(getconf DARWIN_USER_TEMP_DIR)}"
 LM_LSOF="${LM_LSOF:-/usr/sbin/lsof}"
 
 log() { printf '[%s] limpieza: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
-libre_kb() { df -k "$LM_HOME" | awk 'NR==2 {print $4}'; }
+libre_gb() { df -k "$LM_HOME" | awk 'NR==2 {printf "%.1f", $4/1048576}'; }
 
 # Lo que tienen abierto los procesos del usuario. Sin esa lista no se borra ningún
 # directorio: un Chrome abierto usa su copia y sus temporales.
@@ -34,19 +34,20 @@ directorios_viejos() { # $1 carpeta, $2 patrón, $3 días
     return 0
   fi
   find "$1" -mindepth 1 -maxdepth 1 -type d -name "$2" -mtime +"$3" | while IFS= read -r d; do
-    case "$ABIERTOS" in *"/$(basename "$d")/"*) log "en uso, lo dejo: $d"; continue ;; esac
+    case "$ABIERTOS"$'\n' in
+      *"/$(basename "$d")/"* | *"/$(basename "$d")"$'\n'*) log "en uso, lo dejo: $d"; continue ;;
+    esac
     rm -rf "$d"
   done
 }
 
-# Borra los archivos de $1 con más de $2 días sin cambios y las carpetas que queden vacías.
+# Borra los archivos de $1 con más de $2 días sin cambios y las carpetas vacías igual de
+# viejas. Un archivo abierto se puede borrar sin romper a quien lo usa.
 archivos_viejos() { # $1 carpeta, $2 días
   [ -d "$1" ] || return 0
   find "$1" -mindepth 1 -type f -mtime +"$2" -delete
-  find "$1" -mindepth 1 -type d -empty -delete 2>/dev/null
+  find "$1" -mindepth 1 -type d -empty -mtime +"$2" -delete 2>/dev/null
 }
-
-ANTES="$(libre_kb)"
 
 directorios_viejos "$LM_CLONES" 'code_sign_clone.*' 0
 directorios_viejos "$LM_TEMP" 'org.chromium.Chromium.scoped_dir.*' 1
@@ -62,5 +63,5 @@ for carpeta in .openclaw/tmp .openclaw/workspace/tmp .openclaw/media/tool-file-t
 done
 archivos_viejos "$LM_HOME/.openclaw/workspace/media/outbound" 14
 
-log "liberados $(( ($(libre_kb) - ANTES) / 1024 )) MB"
+log "terminada, quedan $(libre_gb) GB libres"
 exit 0

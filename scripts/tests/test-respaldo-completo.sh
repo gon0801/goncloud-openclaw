@@ -371,6 +371,15 @@ grep -q "respaldo-excluye.txt tiene filas inválidas" "$SB/log" || fail "el log 
 [ -e "$D" ] && fail "con la lista de exclusión rota igual subió algo"
 rm -f "$SB/avisos"
 
+# La limpieza nocturna corre al empezar y, si falla, el respaldo sigue y sella igual.
+rm -rf "$D" "$L"
+correr RC_LIMPIEZA=/usr/bin/false || { cat "$SB/log"; fail "una limpieza fallida tumbó el respaldo"; }
+grep -q "la limpieza falló; sigo con el respaldo" "$SB/log" || fail "el log no anota la limpieza fallida"
+hay LISTO "con la limpieza fallida igual sella"
+correr RC_LIMPIEZA="$SB/no-existe" || fail "sin la limpieza instalada el respaldo falló"
+grep -q "no está instalada la limpieza" "$SB/log" || fail "el log no avisa que falta la limpieza"
+rm -f "$SB/avisos"
+
 # 12
 rm -rf "$D" "$L"; rm -f "$SB/avisos"
 lanzar FAKE_RSYNC=mudo RC_TOPE=60
