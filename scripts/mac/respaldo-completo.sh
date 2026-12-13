@@ -27,7 +27,8 @@ RC_LLAVE="${RC_LLAVE:-$HOME/.ssh/claw_goncloud}"
 RC_SSH="${RC_SSH:-ssh}"
 RC_INTENTOS="${RC_INTENTOS:-3}"
 RC_ESPERA="${RC_ESPERA:-60}"              # segundos entre intentos de subida
-RC_TOPE="${RC_TOPE:-1800}"                # segundos por intento de subida (9.6 GB ~ 20 min)
+RC_TOPE="${RC_TOPE:-3600}"                # segundos por intento de subida (9.6 GB: 20 min el 9-dic, ~31 min el 13-dic; Mini->Helsinki 177 ms).
+                                          # Peor caso de la corrida: 2 h de create + 2 archivos x 3 intentos x 1 h ~ 8 h.
 RC_TOPE_CREAR="${RC_TOPE_CREAR:-7200}"    # segundos para `backup create` (medido: ~1900 s, 9.6 GB, dic-2026)
 RC_GUARDAR="${RC_GUARDAR:-1}"             # archivos de cada tipo que se quedan en la Mac
 # Con 0 la poda borraría también el del día, aunque su subida haya fallado.

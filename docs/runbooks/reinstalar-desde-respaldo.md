@@ -20,7 +20,7 @@ Lo que **no** está en el respaldo y hay que rehacer a mano:
 - Las credenciales de canales con estado de ratchet (WhatsApp) pueden pedir volver a vincular.
 - Las copias viejas de instalaciones anteriores. Desde el 2026-10-15, `~/.openclaw/respaldos` es un enlace a `~/openclaw-respaldos-viejos` (5.6 GB): el respaldo nativo guarda el enlace pero no sigue su destino (medido: 0 entradas de `respaldos/` y el archivo bajó de 3.9 GB a 1.0 GB). Los instaladores que escriben en `~/.openclaw/respaldos/` siguen funcionando. En una Mac nueva el enlace queda colgando; crea la carpeta con `mkdir ~/openclaw-respaldos-viejos` si algún instalador la necesita.
 
-Cada subida tiene 3 intentos de hasta 30 minutos, alternando WireGuard (`10.13.13.1`) y Tailscale (`100.127.167.103`). El receptor contesta el sha256 de lo que guardó y el script lo compara con el local. Si algo falla, el script avisa por Telegram a David (`openclaw message send`). Si todo sale bien, no avisa. El detalle queda en `~/Library/Logs/goncloud/respaldo-completo.log`. Si la corrida recibe SIGTERM (bootout de launchd o apagado de la Mac), borra su temporal y avisa. Si muere sin limpiar, la corrida siguiente borra los `~/respaldo-completo/.tmp.*` que queden.
+Cada subida tiene 3 intentos de hasta 60 minutos (`RC_TOPE`; eran 30 hasta el 2026-12-13, cuando la subida pasó a tardar ~31 min), alternando WireGuard (`10.13.13.1`) y Tailscale (`100.127.167.103`). El receptor contesta el sha256 de lo que guardó y el script lo compara con el local. Si algo falla, el script avisa por Telegram a David (`openclaw message send`). Si todo sale bien, no avisa. El detalle queda en `~/Library/Logs/goncloud/respaldo-completo.log`. Si la corrida recibe SIGTERM (bootout de launchd o apagado de la Mac), borra su temporal y avisa. Si muere sin limpiar, la corrida siguiente borra los `~/respaldo-completo/.tmp.*` que queden.
 
 El receptor rechaza un nombre cuya fecha no cae entre hoy-60 y hoy según el reloj de gonserver (UTC; con dos copias, una fecha futura por un reloj mal puesto borraría una buena) (sale 2), una subida de más de 20 GiB (sale 4) y un día más viejo que los que se guardan, que la poda quitaría al instante (sale 5). En los tres casos no escribe nada.
 
@@ -128,7 +128,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ai.goncloud.respaldo-com
 launchctl kickstart gui/$(id -u)/ai.goncloud.respaldo-completo
 ```
 
-La corrida tarda cerca de una hora: unos 32 minutos para `backup create`, unos 20 de subida a ~63 Mbps y unos 4 de los extras (medido el 2026-12-09: 9.6 GB). Mientras corre, otro `kickstart` sale 3 por el lock; no lo relances. Termina bien cuando la última línea del log dice `terminado sin fallas` y gonserver tiene los dos archivos del día:
+La corrida tarda cerca de una hora: unos 32 minutos para `backup create`, unos 20 a 31 de subida (~63 Mbps el 2026-12-09, ~42 Mbps el 2026-12-13; 177 ms a Helsinki) y unos 4 de los extras (9.6 GB). El peor caso, con `backup create` en su tope de 2 h y los 3 intentos de cada archivo agotados, ronda las 8 h. Mientras corre, otro `kickstart` sale 3 por el lock; no lo relances. Termina bien cuando la última línea del log dice `terminado sin fallas` y gonserver tiene los dos archivos del día:
 
 ```sh
 tail -5 ~/Library/Logs/goncloud/respaldo-completo.log
