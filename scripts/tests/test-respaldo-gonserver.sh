@@ -344,10 +344,7 @@ openclaw-mini: el sello openclaw-mini/LISTO tiene 40 h" ] \
 # El caso está armado para que el orden se note: el .tar está viejo y el .tar.gz fresco. Si
 # el desempate no estuviera, el vigía tomaría como más reciente al .tar.gz de una hora, se
 # callaría el atraso de verdad y además compararía 1000 bytes contra 3000 y avisaría de un
-# encogido que no existe. Así no depende del orden en que el glob devuelva los dos nombres.
-#
-# El .tar.gz se crea primero a propósito: el glob suele devolver el orden de creación, así
-# que este es el orden adverso, el que un orden por día a secas dejaba pasar.
+# encogido que no existe.
 D2="$SB/mismo-dia"
 poner "$D2" hermes hermes-backup-20261015.tar.gz 1000 1
 poner "$D2" hermes hermes-backup-20261015.tar 3000 40
@@ -359,5 +356,29 @@ vigilar "$D2"; rc=$?
 [ "$(cat "$SB/vout")" = "hermes-backup: el más reciente (hermes-backup-20261015.tar) tiene 40 h" ] \
   || fail "el vigía no prefirió el .tar del mismo día, o inventó un encogido: $(cat "$SB/vout")"
 [ "$(envios)" -eq $((antes + 1)) ] || fail "el .tar atrasado no avisó"
+
+# Lo de arriba comprueba la consecuencia, pero sólo distingue el desempate si el glob
+# devuelve primero el .tar.gz, y el orden del glob no está garantizado: en ext4 es un hash
+# del nombre, no el de creación. Así que el orden se afirma también de frente, sobre
+# por_dia(), que es donde vive la regla. Sin desempate, con cualquiera de los dos órdenes
+# de creación, una de estas dos vueltas devuelve el .tar.gz primero y la prueba falla.
+for primero in tar.gz tar; do
+  otro=tar.gz; [ "$primero" = tar.gz ] && otro=tar
+  rm -rf "$SB/orden"; mkdir -p "$SB/orden"
+  : > "$SB/orden/hermes-backup-20261015.$primero"
+  : > "$SB/orden/hermes-backup-20261015.$otro"
+  VIGILA_SCRIPT="$V" python3 - "$SB/orden" <<'PY' || fail "por_dia no puso el .tar del día antes que su .tar.gz"
+import os, sys
+from importlib.machinery import SourceFileLoader
+import importlib.util
+cargador = SourceFileLoader("vigila", os.environ["VIGILA_SCRIPT"])
+spec = importlib.util.spec_from_loader("vigila", cargador)
+modulo = importlib.util.module_from_spec(spec)
+cargador.exec_module(modulo)
+from pathlib import Path
+nombres = [r.name for r in modulo.por_dia(Path(sys.argv[1]), "hermes-backup")]
+sys.exit(0 if nombres == ["hermes-backup-20261015.tar", "hermes-backup-20261015.tar.gz"] else 1)
+PY
+done
 
 echo "ok: receptor con las dos extensiones de hermes, retención por día con el .tar antes que el .tar.gz y sha; vigía callado al día, un aviso sin token y el sello del espejo"

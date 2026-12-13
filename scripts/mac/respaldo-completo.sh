@@ -306,7 +306,14 @@ snapshots() {
       # renombre dentro del mismo sistema de archivos: o está el snapshot viejo o el nuevo.
       if con_tope "$RC_TOPE_BASE" "$RC_SQLITE3" "$src" ".backup '$TMP/base.$n'" \
           > "$TMP/sqlite.out" 2> "$TMP/sqlite.err"; then
-        mv -f "$TMP/base.$n" "$dst" && SNAPSHOTS=$((SNAPSHOTS + 1))
+        # Si el mv falla (disco lleno es el caso real) se queda el snapshot de ayer. Eso
+        # tiene que contar como falla: si no, la corrida sellaría LISTO igual, el vigía lo
+        # vería fresco y nadie se enteraría de que las bases llevan días sin actualizarse.
+        if mv -f "$TMP/base.$n" "$dst"; then
+          SNAPSHOTS=$((SNAPSHOTS + 1))
+        else
+          rm -f "$TMP/base.$n"; falla "no se pudo guardar el snapshot de $rel"
+        fi
       else
         # No es una base, está corrupta o alguien la tiene tomada. Perder el archivo sería
         # peor, y una copia cruda es justo lo que hacía el tarball viejo, así que nunca es

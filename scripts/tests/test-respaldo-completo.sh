@@ -50,7 +50,9 @@ SQLITE3="${SQLITE3:-/usr/bin/sqlite3}"
 [ -x "$SQLITE3" ] || fail "falta $SQLITE3"
 
 SB="$(mktemp -d)"
-trap 'rm -rf "$SB"' EXIT
+# El caso 14 deja una carpeta sin permiso de escritura, y rsync la copia tal cual al
+# destino con -p, así que sin devolverle el permiso el rm -rf no puede entrar.
+trap 'chmod -R u+rwX "$SB" 2>/dev/null; rm -rf "$SB"' EXIT
 F=20261015
 H="$SB/home"; L="$SB/local"; D="$SB/servidor"
 
@@ -389,5 +391,32 @@ assert d["EnvironmentVariables"]["PATH"].split(":")[0] == "/Users/gon/.openclaw/
 assert d["StandardOutPath"] == "/Users/gon/Library/Logs/goncloud/respaldo-completo.log"
 assert not d.get("KeepAlive") and not d.get("RunAtLoad")
 E
+
+# 14. Un snapshot que no se puede guardar es una falla, no un silencio. Si el mv al árbol
+# de bases/ falla (disco lleno es el caso real), se queda el snapshot de ayer; sin esto la
+# corrida sellaba LISTO igual, el vigía lo veía fresco y nadie se enteraba de que las bases
+# llevaban días sin actualizarse. Se provoca dejando sin permiso de escritura la carpeta
+# donde va el snapshot.
+rm -rf "$D"; rm -f "$SB/avisos"
+armar_home
+correr || { cat "$SB/log"; fail "la corrida previa al caso 14 falló"; }
+carpeta_base="$L/bases/.openclaw/state"
+[ -f "$carpeta_base/openclaw.sqlite" ] || fail "no había snapshot de state/openclaw.sqlite para el caso 14"
+# El sello de la corrida buena se quita para que lo que se mire después sea si la corrida
+# fallida escribió uno nuevo, no el que dejó esta.
+rm -f "$D/LISTO"
+# La base cambia para que el snapshot se tenga que rehacer, y su carpeta queda de solo
+# lectura para que el mv no pueda entrar.
+"$SQLITE3" "$H/.openclaw/state/openclaw.sqlite" "INSERT INTO t VALUES ('caso14');" 2>/dev/null \
+  || fail "no se pudo tocar la base del caso 14"
+chmod 500 "$carpeta_base"
+correr; rc=$?
+chmod 700 "$carpeta_base"
+[ "$rc" -eq 1 ] || fail "un snapshot que no se pudo guardar no hizo fallar la corrida (rc=$rc)"
+grep -q "FALLA: no se pudo guardar el snapshot de" "$SB/log" \
+  || fail "el log no dice que el snapshot no se pudo guardar: $(tail -5 "$SB/log")"
+[ "$(avisos)" = 1 ] || fail "un snapshot que no se pudo guardar no avisó exactamente una vez: $(avisos)"
+[ -e "$D/LISTO" ] && fail "con un snapshot sin guardar igual se escribió el sello"
+rm -f "$SB/avisos"
 
 echo "ok: espejo con filtros reales, snapshots idempotentes de las bases, poda, sello solo al terminar bien y aviso solo al fallar"

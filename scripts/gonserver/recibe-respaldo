@@ -12,8 +12,8 @@
 #
 # Hermes pasó del .tar.gz al .tar sin comprimir para que restic deduplique los archivos
 # que no cambian; los dos nombres conviven durante el cambio. Se guardan los 2 más nuevos
-# por la fecha del nombre sin mirar la extensión: los 8 dígitos mandan en el orden por
-# nombre, así que el mismo `sort -r` de siempre sigue dando el orden por día.
+# por la fecha del nombre y, cuando un mismo día trae las dos extensiones, sobrevive el
+# .tar: el detalle y el porqué, en orden_de_retencion() más abajo.
 #
 # La Mac mini ya no manda un .tar.gz: sube un espejo con rsync a
 # /mnt/data/backups/openclaw-mini (llave propia con `command=` de rrsync), así que la
