@@ -168,13 +168,13 @@ correr() { # variables extra como argumentos de env
   rm -f "$SB/rsync-n"
   env HOME="$H" PATH="$SB/bin:$PATH" RC_DIR="$L" RC_LOG="$SB/log" RC_FECHA="$F" \
     OPENCLAW_BIN="$SB/openclaw" RC_SSH="$SB/ssh" RC_RSYNC="$RSYNC_REAL" RC_SQLITE3="$SQLITE3" \
-    RC_DESTINO="$D" RC_ESPERA=0 RC_LLAVE="$H/.ssh/claw_mini_espejo" "$@" /bin/bash "$S"
+    RC_DESTINO="$D" RC_ESPERA=0 RC_LIMPIEZA=/usr/bin/true RC_LLAVE="$H/.ssh/claw_mini_espejo" "$@" /bin/bash "$S"
 }
 lanzar() { # como correr, en segundo plano; deja el pid del script en PID
   rm -f "$SB/rsync-n" "$SB/rsync-pid"
   env HOME="$H" PATH="$SB/bin:$PATH" RC_DIR="$L" RC_LOG="$SB/log" RC_FECHA="$F" \
     OPENCLAW_BIN="$SB/openclaw" RC_SSH="$SB/ssh" RC_RSYNC="$SB/rsync-falso" RC_SQLITE3="$SQLITE3" \
-    RC_DESTINO="$D" RC_ESPERA=0 RC_LLAVE="$H/.ssh/claw_mini_espejo" "$@" /bin/bash "$S" &
+    RC_DESTINO="$D" RC_ESPERA=0 RC_LIMPIEZA=/usr/bin/true RC_LLAVE="$H/.ssh/claw_mini_espejo" "$@" /bin/bash "$S" &
   PID=$!
   for _ in $(seq 100); do [ -s "$SB/rsync-pid" ] && return 0; sleep 0.1; done
   fail "la corrida no llegó a la primera transferencia"
@@ -369,6 +369,15 @@ correr RC_EXCLUYE="$SB/excluye-mal.txt"; rc=$?
 [ "$rc" -eq 1 ] || fail "una fila sin separar no detuvo la corrida (rc=$rc)"
 grep -q "respaldo-excluye.txt tiene filas inválidas" "$SB/log" || fail "el log no dice qué fila está mal"
 [ -e "$D" ] && fail "con la lista de exclusión rota igual subió algo"
+rm -f "$SB/avisos"
+
+# La limpieza nocturna corre al empezar y, si falla, el respaldo sigue y sella igual.
+rm -rf "$D" "$L"
+correr RC_LIMPIEZA=/usr/bin/false || { cat "$SB/log"; fail "una limpieza fallida tumbó el respaldo"; }
+grep -q "la limpieza falló; sigo con el respaldo" "$SB/log" || fail "el log no anota la limpieza fallida"
+hay LISTO "con la limpieza fallida igual sella"
+correr RC_LIMPIEZA="$SB/no-existe" || fail "sin la limpieza instalada el respaldo falló"
+grep -q "no está instalada la limpieza" "$SB/log" || fail "el log no avisa que falta la limpieza"
 rm -f "$SB/avisos"
 
 # 12
