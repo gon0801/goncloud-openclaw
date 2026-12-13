@@ -148,7 +148,7 @@ ssh-keygen -t ed25519 -N '' -C "claw-espejo@$(hostname -s)" -f ~/.ssh/claw_mini_
 cat ~/.ssh/claw_mini_espejo.pub
 ```
 
-Después, desde una copia de este repo. Se instalan el script, su librería, la limpieza nocturna y los dos archivos de datos; sin ellos el respaldo no arranca:
+Después, desde una copia de este repo. Se instalan el script, su librería y los dos archivos de datos, sin los que el respaldo no arranca, más la limpieza nocturna (sin ella el respaldo corre igual y lo anota en su log):
 
 ```sh
 NODE_BIN="$(dirname "$(ls -d ~/.openclaw/tools/node-v*/bin/node | tail -1)")"

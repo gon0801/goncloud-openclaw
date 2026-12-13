@@ -9,7 +9,9 @@
 # OpenClaw, temporales viejos e imágenes ya enviadas por Telegram.
 #
 # Nada de lo que borra se respalda (respaldo-excluye.txt) y todo se vuelve a crear solo si
-# hace falta. Una copia o un resto que algún proceso tiene abierto no se toca.
+# hace falta. Una copia o un resto que algún proceso tiene abierto no se toca. En los
+# temporales sí se borran las carpetas vacías viejas aunque alguien las tenga abiertas:
+# OpenClaw las vuelve a crear cuando las necesita.
 set -uo pipefail
 
 LM_HOME="${LM_HOME:-$HOME}"
