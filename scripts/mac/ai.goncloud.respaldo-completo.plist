@@ -1,16 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Respaldo completo diario de la Mac mini a gonserver (scripts/mac/respaldo-completo.sh).
-  Plantilla: __HOME__ y __NODE_BIN__ se llenan al instalar. `openclaw` es un script de
-  node (#!/usr/bin/env node), así que el PATH de launchd necesita la carpeta de node.
+  Respaldo diario de la Mac mini a gonserver, como espejo de rsync
+  (scripts/mac/respaldo-completo.sh). Plantilla: __HOME__ y __NODE_BIN__ se llenan al
+  instalar. `openclaw` es un script de node (#!/usr/bin/env node), que el respaldo usa
+  para avisar y para anotar la versión, así que el PATH de launchd necesita la carpeta de
+  node. Se instalan también los dos archivos de datos que dicen qué se copia y qué no.
   Install, en la Mini como gon:
     NODE_BIN="$(dirname "$(ls -d ~/.openclaw/tools/node-v*/bin/node | tail -1)")"
     mkdir -p ~/bin ~/Library/Logs/goncloud &&
-    cp scripts/mac/respaldo-completo.sh scripts/mac/respaldo-comun.sh ~/bin/ &&
+    cp scripts/mac/respaldo-completo.sh scripts/mac/respaldo-comun.sh \
+       scripts/mac/respaldo-raices.txt scripts/mac/respaldo-excluye.txt ~/bin/ &&
     sed -e "s|__HOME__|$HOME|g" -e "s|__NODE_BIN__|$NODE_BIN|g" \
       scripts/mac/ai.goncloud.respaldo-completo.plist > ~/Library/LaunchAgents/ai.goncloud.respaldo-completo.plist &&
     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ai.goncloud.respaldo-completo.plist
+  Antes hace falta la llave propia del espejo (~/.ssh/claw_mini_espejo) con su command=
+  forzado en gonserver; el runbook docs/runbooks/reinstalar-desde-respaldo.md lo explica.
   Correr ya (sin esperar a las 03:30):
     launchctl kickstart gui/$(id -u)/ai.goncloud.respaldo-completo
   Remove:

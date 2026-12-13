@@ -1,0 +1,69 @@
+# Qué deja fuera del espejo scripts/mac/respaldo-completo.sh, un patrón por línea.
+#
+#   raíz        patrón                      categoría   # por qué
+#
+# raíz: la raíz de respaldo-raices.txt a la que pertenece el patrón, o * para todas. Es lo
+#   que vuelve inequívoco un solo archivo para varias raíces: el /cache/ de .claude no
+#   tiene por qué llegarle a .openclaw ni al revés, y los patrones se anclan al inicio de
+#   cada transferencia, donde /tools/ es ~/.openclaw/tools y no sub/tools.
+#
+# categoría: reinstala | cache | temporal | renders | base
+#   base es la única fuente de verdad de "esto es una base de datos viva": esos patrones
+#   se excluyen del empujón a home/ Y mandan la pasada de snapshots a bases/. De dos
+#   listas separadas, el día que se separaran una base acabaría partida a la mitad en
+#   home/ o fuera del respaldo entero.
+#   Las demás categorías tienen que ser rutas ancladas (/algo/ o /algo/otro/): la pasada
+#   de snapshots las poda del recorrido con find para no copiar una base que vive dentro
+#   de algo excluido. El script rechaza la corrida si alguna no lo es.
+#
+# Las bases de datos del propio Chrome (Default/History, Cookies, Web Data, Login Data)
+# son sqlite sin extensión, así que ningún patrón de aquí las toca y viajan en el empujón
+# normal a home/, exactamente como viajaban dentro del tarball viejo. No es un retroceso:
+# una regla que mire la cabecera del archivo no se puede escribir como patrón de rsync, y
+# las dos mitades de la lista acabarían separándose. En el resto del árbol no hay sqlite
+# sin extensión (comprobado por cabecera en .claude) ni ningún *.sqlite3.
+
+.openclaw   /tools/                                                   reinstala   # 4.3 GB de node y los CLI globales de npm; se reinstalan, pero la copia local está en uso: nunca la borres
+.openclaw   /git-install/                                             reinstala   # 671 MB de releases de OpenClaw
+.openclaw   /backups/                                                 reinstala   # 38 MB de los respaldos nativos de openclaw, redundantes con este
+.openclaw   /npm/                                                     cache       # 1.2 GB de cache de npm
+.openclaw   /tmp/                                                     temporal    # 1.0 GB
+.openclaw   /workspace/tmp/                                           temporal    # 762 MB
+.openclaw   /media/tool-file-transfer/                                temporal    # 397 MB de archivos de paso
+.openclaw   /media/browser/                                           temporal    # 147 MB de capturas del navegador
+.openclaw   /media/playback-transcode/                                temporal    # transcodificaciones de audio
+.openclaw   /workspace/media/                                         renders     # 4.0 GB de renders 3D: David no los quiere en el respaldo
+
+# Perfiles de Chrome: se queda el perfil, se van sus cachés. Rutas ancladas completas
+# porque un * no cruza las /.
+.openclaw   /browser/claw/user-data/Default/Cache/                     cache       # 1.3 GB
+.openclaw   /browser/claw/user-data/Default/Code Cache/                cache       # 354 MB de JS compilado
+.openclaw   /browser/claw/user-data/Default/GPUCache/                  cache
+.openclaw   /browser/claw/user-data/Default/DawnWebGPUCache/           cache
+.openclaw   /browser/claw/user-data/Default/Service Worker/CacheStorage/  cache
+.openclaw   /browser/claw/user-data/Default/Shared Dictionary/         cache
+.openclaw   /browser/claw/user-data/GraphiteDawnCache/                 cache
+.openclaw   /browser/claw/user-data/GPUPersistentCache/                cache       # trae un cache.db de 0 bytes que no es una base
+.openclaw   /browser/claw/user-data/optimization_guide_model_store/    cache       # 46 MB de modelos que Chrome vuelve a bajar
+.openclaw   /browser/openclaw/user-data/Default/Cache/                 cache
+.openclaw   /browser/openclaw/user-data/Default/Code Cache/            cache
+.openclaw   /browser/openclaw/user-data/Default/GPUCache/              cache
+.openclaw   /browser/openclaw/user-data/Default/DawnWebGPUCache/       cache
+.openclaw   /browser/openclaw/user-data/Default/Service Worker/CacheStorage/  cache
+.openclaw   /browser/openclaw/user-data/Default/Shared Dictionary/     cache
+.openclaw   /browser/openclaw/user-data/GraphiteDawnCache/             cache
+.openclaw   /browser/openclaw/user-data/GPUPersistentCache/            cache       # trae un cache.db de 0 bytes que no es una base
+.openclaw   /browser/openclaw/user-data/optimization_guide_model_store/  cache
+
+.claude     /cache/                                                   cache
+
+# Bases vivas de cualquier raíz: salen de home/ y entran a bases/ como snapshot de
+# sqlite3 .backup. Copiar el archivo mientras el gateway escribe dejaría una base partida.
+*           *.sqlite                                                  base
+*           *.sqlite-wal                                              base
+*           *.sqlite-shm                                              base
+*           *.sqlite-journal                                          base
+*           *.db                                                      base
+*           *.db-wal                                                  base
+*           *.db-shm                                                  base
+*           *.db-journal                                              base
