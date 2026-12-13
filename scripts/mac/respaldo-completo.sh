@@ -275,6 +275,13 @@ preparar_esqueleto() {
   [ -z "$AUSENTES_OPT" ] || log "raíces opcionales ausentes: $AUSENTES_OPT"
 }
 preparar_esqueleto
+# La raíz Library/LaunchAgents es la carpeta entera, así que existe aunque el plist del
+# gateway no esté. Antes la raíz era el patrón ai.openclaw.*.plist y un patrón sin
+# coincidencias hacía fallar la corrida; sin esta comprobación esa red se habría perdido
+# en silencio, y ese plist es justo lo que hace que una Mac nueva vuelva a levantar
+# OpenClaw sola.
+set -- "$HOME"/Library/LaunchAgents/ai.openclaw.*.plist
+[ -e "$1" ] || falla "no hay ningún ~/Library/LaunchAgents/ai.openclaw.*.plist: sin él una Mac nueva no levanta el gateway"
 copiar "$TMP/suelto/" home/
 
 # 2. Una rsync por raíz que sea un directorio, con sus propios filtros.

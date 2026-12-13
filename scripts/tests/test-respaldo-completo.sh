@@ -347,6 +347,21 @@ no_hay LISTO "una corrida con una raíz requerida ausente no sella"
 grep -qx "Raíces requeridas que faltaban: ~/.zshrc, ~/goncloud-autoupdate" "$D/RESPALDO.txt" \
   || fail "la nota no dice qué requerido faltó: $(cat "$D/RESPALDO.txt")"
 rm -f "$SB/avisos"
+# 11c. Sin ningún ai.openclaw.*.plist la corrida falla, aunque la carpeta Library/
+# LaunchAgents exista: la raíz es la carpeta entera, así que su sola presencia ya no
+# prueba que esté el plist que levanta el gateway en una Mac nueva.
+rm -rf "$D" "$L"; rm -f "$SB/avisos"
+mv "$H/Library/LaunchAgents/ai.openclaw.gateway.plist" "$SB/aparte/"
+correr; rc=$?
+mv "$SB/aparte/ai.openclaw.gateway.plist" "$H/Library/LaunchAgents/"
+[ "$rc" -eq 1 ] || fail "sin el plist del gateway la corrida no falló (rc=$rc)"
+grep -q "no hay ningún ~/Library/LaunchAgents/ai.openclaw.\*.plist" "$SB/log" \
+  || fail "el log no nombra el plist del gateway que falta: $(grep FALLA "$SB/log" | tail -1)"
+[ "$(avisos)" = 1 ] || fail "sin el plist del gateway no avisó exactamente una vez: $(avisos)"
+no_hay LISTO "una corrida sin el plist del gateway no sella"
+hay home/Library/LaunchAgents/ai.goncloud.respaldo-completo.plist \
+  "sin el plist del gateway los demás plists igual se espejan"
+rm -f "$SB/avisos"
 # Una fila mal escrita no se ignora: la corrida no sube nada.
 rm -rf "$D" "$L"
 sed 's|^\.claude     /cache/|.claude /cache/|' "$REPO/scripts/mac/respaldo-excluye.txt" > "$SB/excluye-mal.txt"

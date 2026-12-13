@@ -60,6 +60,14 @@ La corrida a mano manda el aviso de Telegram si encuentra problemas.
 
 Se hace una vez, como root en gonserver, desde una copia de este repo. La cuenta `clawbackup` (home `/var/lib/clawbackup`) ya existe.
 
+**El orden importa, para que la Mini nunca se quede sin respaldo que funcione.** Este `recibe-respaldo` ya no tiene la familia `openclaw`, así que en cuanto se instala, el camino viejo de la Mini (el tarball) deja de ser aceptado. Si se instala antes de que el espejo funcione y esa noche corre el respaldo, la Mini no respalda por ninguno de los dos caminos. Así que:
+
+1. Primero lo que sólo agrega: la carpeta del espejo y la llave (pasos 1 y 2 de aquí abajo). Nada de lo que ya funcionaba se toca.
+2. Después la Mini: «Instalar el respaldo en la Mini» y una corrida a mano que termine `sin fallas`. A partir de ahí el espejo es el respaldo bueno, y el tarball viejo sigue de red por si acaso.
+3. Recién entonces este `recibe-respaldo` y el `vigila-respaldos` nuevos, y al final se saca de `~clawbackup/.ssh/authorized_keys` la línea de la Mini con `command="/usr/local/bin/recibe-respaldo openclaw"`, que ya no puede hacer nada. Deja una copia del archivo antes de editarlo.
+
+Así se hizo el 2026-12-13, y los tarballs viejos de `/mnt/data/backups/openclaw` se quedaron donde estaban hasta comprobar dos corridas buenas del espejo.
+
 1. Copia los dos scripts y crea la carpeta del espejo:
 
    ```sh
