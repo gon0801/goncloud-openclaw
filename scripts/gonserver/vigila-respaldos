@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Vigía de frescura de los respaldos en gonserver (/usr/local/bin/vigila-respaldos).
 
-Corre en el cron de root a las 09:00. Por cada familia revisa el archivo más reciente y
-avisa por Telegram si falta, si pasa de su tope de antigüedad (36 h, y 72 h para OpenBot,
-que corre en una laptop que puede pasar una noche cerrada) o si pesa menos de la mitad
-del anterior. Callado cuando todo está al día.
+Corre en el cron de root a las 09:00. Avisa por Telegram y, si no, se queda callado.
+
+Revisa dos cosas distintas, porque hay dos formas de respaldar:
+
+- FAMILIAS, los que suben un archivo por día: mira el más reciente y avisa si falta, si
+  pasa de su tope de antigüedad (36 h, y 72 h para OpenBot, que corre en una laptop que
+  puede pasar una noche cerrada) o si pesa menos de la mitad del anterior.
+- SELLOS, los que mantienen un espejo con rsync: ahí no hay archivo del día que pese ni
+  que comparar, así que lo que se mira es el sello que la corrida escribe al final solo
+  si todo salió bien. Si falta o está viejo, la corrida no terminó.
 
 Salida: 0 todo al día, 1 hubo problemas y el aviso salió, 2 hubo problemas y el aviso no
 salió. El token del bot nunca se imprime.
@@ -18,27 +24,49 @@ from __future__ import annotations
 import html
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
 from pathlib import Path
 
 FAMILIAS = (
-    ("openclaw", "openclaw-backup", 36),
-    ("openclaw", "openclaw-extras", 36),
     ("hermes", "hermes-backup", 36),
     ("openbot", "openbot-backup", 72),
 )
+
+# Espejos de rsync: (nombre, ruta del sello dentro de la base, tope de horas).
+SELLOS = (("openclaw-mini", "openclaw-mini/LISTO", 36),)
+
+# Hermes manda .tar sin comprimir y .tar.gz durante el cambio. El orden real es el del día
+# del nombre, no el de la fecha del archivo: el receptor poda por nombre, y una copia que
+# se vuelve a subir cambia su mtime sin ser más nueva.
+FECHA_EN_NOMBRE = re.compile(r"-(\d{8})\.tar(?:\.gz)?$")
+
+
+def por_dia(carpeta: Path, prefijo: str) -> list[Path]:
+    """Del día más nuevo al más viejo y, dentro de un día, el .tar antes que el .tar.gz.
+
+    El mismo orden que la poda del receptor, y por la misma razón: mientras conviven las
+    dos extensiones de un día, el orden entre ellas decide qué compara la regla del "pesa
+    menos de la mitad del anterior". Sin desempate lo decidía el orden del glob, y si
+    salía primero el .tar.gz la regla medía el comprimido de hoy contra el .tar sin
+    comprimir del mismo día y avisaba de un encogido que no existe (en gonserver, el
+    2026-12-13: 248 MB de .tar.gz contra 816 MB de .tar del mismo día).
+    """
+    hallados = []
+    for ruta in carpeta.glob(f"{prefijo}-*"):
+        hallada = FECHA_EN_NOMBRE.search(ruta.name)
+        if hallada:
+            hallados.append((hallada.group(1), not ruta.name.endswith(".gz"), ruta))
+    hallados.sort(key=lambda t: (t[0], t[1]), reverse=True)
+    return [ruta for _, _, ruta in hallados]
 
 
 def problemas(base: Path, ahora: float) -> list[str]:
     salida = []
     for carpeta, prefijo, horas_max in FAMILIAS:
-        archivos = sorted(
-            (base / carpeta).glob(f"{prefijo}-*.tar.gz"),
-            key=lambda p: p.stat().st_mtime,
-            reverse=True,
-        )
+        archivos = por_dia(base / carpeta, prefijo)
         if not archivos:
             salida.append(f"{prefijo}: no hay ningún respaldo en {base / carpeta}")
             continue
@@ -53,6 +81,14 @@ def problemas(base: Path, ahora: float) -> list[str]:
                     f"{prefijo}: {nuevo.name} pesa {actual} bytes, menos de la mitad "
                     f"de {archivos[1].name} ({previo} bytes)"
                 )
+    for nombre, ruta_sello, horas_max in SELLOS:
+        sello = base / ruta_sello
+        if not sello.exists():
+            salida.append(f"{nombre}: falta el sello {ruta_sello} en {base}")
+            continue
+        horas = (ahora - sello.stat().st_mtime) / 3600
+        if horas > horas_max:
+            salida.append(f"{nombre}: el sello {ruta_sello} tiene {horas:.0f} h")
     return salida
 
 

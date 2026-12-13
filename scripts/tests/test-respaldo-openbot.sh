@@ -303,8 +303,7 @@ poner() { mkdir -p "$1/$2"; head -c "$4" /dev/zero > "$1/$2/$3"; hace_horas "$5"
 
 W="$SB/vigia"
 poner "$W" openbot openbot-backup-20261015.tar.gz 1000 71
-poner "$W" openclaw openclaw-backup-20261015.tar.gz 1000 1
-poner "$W" openclaw openclaw-extras-20261015.tar.gz 1000 1
+poner "$W" openclaw-mini LISTO 50 1
 poner "$W" hermes hermes-backup-20261015.tar.gz 1000 1
 vigilar "$W"; rc=$?
 [ "$rc" -eq 0 ] || fail "openbot a 71 h con las demás al día salió $rc: $(cat "$SB/vout" "$SB/verr")"
@@ -319,13 +318,10 @@ aviso_contiene "openbot-backup: el más reciente (openbot-backup-20261015.tar.gz
 
 A="$SB/vigia-viejas"
 poner "$A" openbot openbot-backup-20261015.tar.gz 1000 1
-poner "$A" openclaw openclaw-backup-20261015.tar.gz 1000 37
-poner "$A" openclaw openclaw-extras-20261015.tar.gz 1000 1
+poner "$A" openclaw-mini LISTO 50 1
 poner "$A" hermes hermes-backup-20261015.tar.gz 1000 37
 vigilar "$A"; rc=$?
-[ "$rc" -eq 1 ] || fail "claw/Hermes a 37 h no salió 1 (rc=$rc): $(cat "$SB/verr")"
-aviso_contiene "openclaw-backup: el más reciente (openclaw-backup-20261015.tar.gz) tiene 37 h" \
-  || fail "el aviso no nombra openclaw-backup a las 37 h: $(cat "$SB/tg.log")"
+[ "$rc" -eq 1 ] || fail "Hermes a 37 h no salió 1 (rc=$rc): $(cat "$SB/verr")"
 aviso_contiene "hermes-backup: el más reciente (hermes-backup-20261015.tar.gz) tiene 37 h" \
   || fail "el aviso no nombra hermes-backup a las 37 h: $(cat "$SB/tg.log")"
 aviso_contiene "openbot-backup" && fail "openbot a 1 h apareció en el aviso"
@@ -334,8 +330,7 @@ aviso_contiene "openbot-backup" && fail "openbot a 1 h apareció en el aviso"
 C="$SB/vigia-encoge"
 poner "$C" openbot openbot-backup-20261014.tar.gz 1000 25
 poner "$C" openbot openbot-backup-20261015.tar.gz 400 1
-poner "$C" openclaw openclaw-backup-20261015.tar.gz 1000 1
-poner "$C" openclaw openclaw-extras-20261015.tar.gz 1000 1
+poner "$C" openclaw-mini LISTO 50 1
 poner "$C" hermes hermes-backup-20261015.tar.gz 1000 1
 vigilar "$C"; rc=$?
 [ "$rc" -eq 1 ] || fail "openbot encogido no salió 1 (rc=$rc): $(cat "$SB/verr")"

@@ -1,0 +1,25 @@
+# Qué copia al espejo de gonserver scripts/mac/respaldo-completo.sh, una raíz por línea.
+#
+#   marca   ruta relativa a $HOME        # qué es y por qué
+#
+# req  sin ella no se reinstala. Si no existe, la corrida falla y avisa, pero igual sube
+#      todo lo demás: un respaldo incompleto sirve más que ninguno.
+# opt  si no existe, solo queda anotada en RESPALDO.txt.
+#
+# Cada raíz es una transferencia de rsync aparte, con --delete, hacia
+# home/<la misma ruta>/ dentro del espejo. Los patrones de respaldo-excluye.txt se anclan
+# al inicio de cada transferencia, así que la raíz decide a qué se aplica cada uno.
+#
+# ~/.local/bin NO es una raíz: son 956 MB de binarios que se vuelven a bajar (muse-bin
+# 442M, agy 219M más una copia .old de 216M, gog, uv, himalaya; 35 archivos). RESPALDO.txt
+# guarda su listado con nombres y tamaños para saber qué reinstalar.
+
+req  .openclaw                 # todo el estado del gateway: configuración, agentes, credentials/, .env, perfiles del navegador
+req  .ssh                      # llaves
+req  .zshrc
+req  bin                       # los scripts instalados de este mismo respaldo
+req  goncloud-autoupdate
+req  Library/LaunchAgents      # los plists de ai.openclaw.*, ai.goncloud.* y cc.goncloud.*
+opt  .claude
+opt  .claude.json
+opt  .openclaw-state

@@ -1,30 +1,38 @@
 #!/bin/bash
-# Respaldo completo de la Mini (scripts/mac/respaldo-completo.sh), sin red: un openclaw
-# de mentira y un ssh de mentira que corre el receptor real (scripts/gonserver/
-# recibe-respaldo) con el nombre como SSH_ORIGINAL_COMMAND, como el command= forzado.
+# Respaldo completo de la Mini (scripts/mac/respaldo-completo.sh), sin red, de dos formas
+# que se complementan:
 #
-#   1. Corrida buena: backup y extras llegan al servidor con el sha256 local, sin aviso;
-#      el backup se crea con --verify; ssh va con la llave, IdentitiesOnly, BatchMode y
-#      StrictHostKeyChecking=yes (una llave de servidor desconocida no se acepta nunca).
-#   2. Extras: los plists ai.openclaw.* y ai.goncloud.* sí, otros no; sin sockets; lo que
-#      falta queda anotado en el log y en RESPALDO-EXTRAS.txt; incluye este script; la
-#      nota trae las versiones de OpenClaw y node.
-#   3. En la Mac queda solo el más nuevo de cada tipo (el servidor y restic guardan el resto).
-#   4. Una subida que falla se reintenta alternando servidores y a la tercera va.
-#   5. Sin más intentos: sale 1, avisa una vez por `openclaw message send` con la causa de
-#      los dos archivos, y deja los archivos locales.
-#   6. Un sha256 que no coincide es una falla.
-#   7. Si `backup create` falla o no verifica, los extras igual se suben y avisa.
+#   - Con el openrsync DE VERDAD (/usr/bin/rsync, el mismo de la Mini) contra una carpeta
+#     local, a través de un ssh de mentira que corre el `rsync --server` que le llega. Es
+#     la única manera de comprobar que los filtros, --delete, --delete-excluded y la forma
+#     del espejo hacen lo que se espera, en vez de comprobar las banderas que uno pasó.
+#     De paso mira lo que openrsync le manda al servidor, que es lo que rrsync acepta o
+#     rechaza en gonserver.
+#   - Con un rsync de mentira para los caminos de falla, que no se pueden provocar con el
+#     de verdad: reintentos, tope por intento y el tope de borrados.
+#
+#   1. Corrida buena sobre un destino vacío: home/ por raíz, bases/ con los snapshots,
+#      RESPALDO.txt y LISTO; lo excluido no está y lo incluido sí; ssh va con la llave,
+#      IdentitiesOnly, BatchMode y StrictHostKeyChecking=yes; lo que openrsync le manda al
+#      servidor no trae -g, -o ni --relative y solo usa opciones que rrsync permite.
+#   2. La nota: versiones, raíz opcional ausente, base copiada tal cual y el listado de
+#      ~/.local/bin con nombres y tamaños, nunca el contenido de un secreto.
+#   3. Segunda corrida: la basura que ya estaba en el receptor y un archivo que antes se
+#      copiaba y ahora está excluido se van; la base que no cambió no se vuelve a copiar.
+#   4. Una base que cambió se vuelve a copiar y una cuyo origen desapareció se poda, del
+#      árbol local y del espejo.
+#   5. Una transferencia que falla se reintenta alternando servidores y a la tercera va.
+#   6. Sin más intentos: sale 1, avisa una vez por `openclaw message send` con la causa, y
+#      no escribe LISTO.
+#   7. Pasarse del tope de borrados para la corrida nombrando el tope y la variable.
 #   8. Lock vivo: sale 3 sin aviso; lock huérfano: se recupera.
-#   9. Una subida muda no retiene la corrida: cada intento tiene tope.
+#   9. Una transferencia muda no retiene la corrida: cada intento tiene tope.
 #  10. El plist, con la plantilla llena, es válido: 03:30, PATH con node, apunta al script.
-#  11. Un extra que tar no puede leer: dos intentos, falla y avisa; el backup igual sube.
-#  12. SIGTERM a media subida: sale en el acto por la limpieza, mata la subida, no deja
+#  11. Falta una raíz requerida: sale 1 y avisa una vez nombrándola, pero igual espeja las
+#      demás. Una fila mal escrita en respaldo-excluye.txt detiene la corrida antes de subir.
+#  12. SIGTERM a media transferencia: sale en el acto por la limpieza, la mata, no deja
 #      temporal ni lock, y avisa la causa.
-#  13. SIGKILL a media subida deja el temporal; la corrida siguiente lo borra.
-#  14. Faltan extras requeridos (plist ai.openclaw, goncloud-autoupdate, .zshrc): sale 1 y
-#      avisa una vez nombrándolos, pero igual sube los extras que hay y el backup. Un
-#      opcional que falta (.openclaw-state, desde el 1) no es falla.
+#  13. SIGKILL a media transferencia deja el temporal; la corrida siguiente lo borra.
 #
 # Corre el script con /bin/bash: en macOS es el 3.2 de la Mini.
 # Uso: bash scripts/tests/test-respaldo-completo.sh
@@ -33,43 +41,84 @@ cd "$(dirname "$0")/../.." || exit 1
 REPO="$PWD"
 S="$REPO/scripts/mac/respaldo-completo.sh"
 P="$REPO/scripts/mac/ai.goncloud.respaldo-completo.plist"
-RECEPTOR="$REPO/scripts/gonserver/recibe-respaldo"
 fail() { printf 'FAIL: %s\n' "$1"; exit 1; }
-sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
+
+RSYNC_REAL="${RSYNC_REAL:-/usr/bin/rsync}"
+"$RSYNC_REAL" --version 2>&1 | grep -q openrsync \
+  || fail "$RSYNC_REAL no es el openrsync de la Mini: la prueba de filtros no comprobaría lo que corre en producción"
+SQLITE3="${SQLITE3:-/usr/bin/sqlite3}"
+[ -x "$SQLITE3" ] || fail "falta $SQLITE3"
 
 SB="$(mktemp -d)"
-trap 'rm -rf "$SB"' EXIT
+# El caso 14 deja una carpeta sin permiso de escritura, y rsync la copia tal cual al
+# destino con -p, así que sin devolverle el permiso el rm -rf no puede entrar.
+trap 'chmod -R u+rwX "$SB" 2>/dev/null; rm -rf "$SB"' EXIT
 F=20261015
+H="$SB/home"; L="$SB/local"; D="$SB/servidor"
 
-# HOME de juguete con lo que la Mini tiene fuera de ~/.openclaw (falta .openclaw-state).
-H="$SB/home"
-mkdir -p "$H/Library/LaunchAgents" "$H/goncloud-autoupdate" "$H/.claude" "$H/.ssh" "$H/.local/bin"
-for f in ai.openclaw.gateway.plist ai.goncloud.respaldo-completo.plist com.apple.otro.plist; do
-  printf '<plist/>\n' > "$H/Library/LaunchAgents/$f"
-done
-printf 'auto\n' > "$H/goncloud-autoupdate/actualizar.sh"
-printf '{}\n' > "$H/.claude/settings.json"; printf '{}\n' > "$H/.claude.json"
-printf 'llave\n' > "$H/.ssh/claw_goncloud"; printf 'export X=1\n' > "$H/.zshrc"
-printf 'bin\n' > "$H/.local/bin/herramienta"
-python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$H/.ssh/s" \
-  || fail "no se pudo crear el socket de prueba"
+# HOME de juguete con la forma real del árbol de la Mini: una raíz de cada tipo, algo
+# dentro de cada ruta excluida, una base viva con su WAL y un *.db que no es una base.
+armar_home() {
+  rm -rf "$H"
+  mkdir -p "$H/Library/LaunchAgents" "$H/goncloud-autoupdate" "$H/.claude/cache" "$H/.ssh" \
+           "$H/.local/bin" "$H/bin"
+  for f in ai.openclaw.gateway.plist ai.goncloud.respaldo-completo.plist cc.goncloud.forja-1.plist; do
+    printf '<plist/>\n' > "$H/Library/LaunchAgents/$f"
+  done
+  printf 'auto\n' > "$H/goncloud-autoupdate/actualizar.sh"
+  printf '{}\n' > "$H/.claude/settings.json"; printf 'cacheado\n' > "$H/.claude/cache/x"
+  printf '{}\n' > "$H/.claude.json"
+  printf 'LLAVE-PRIVADA-SECRETA\n' > "$H/.ssh/claw_mini_espejo"
+  printf 'export X=1\n' > "$H/.zshrc"
+  printf 'script\n' > "$H/bin/respaldo-completo.sh"
+  printf 'binario-grande\n' > "$H/.local/bin/muse-bin"; printf 'otro\n' > "$H/.local/bin/agy"
 
-# openclaw de mentira: `backup create` deja un .tar.gz real en --output; `message send`
-# anota el aviso. FAKE_OC: falla | sin-verificar.
+  local O="$H/.openclaw"
+  mkdir -p "$O/state" "$O/agents/main/agent" "$O/credentials" "$O/sub/tools" \
+           "$O/tools/node" "$O/git-install" "$O/npm" "$O/tmp" "$O/backups" \
+           "$O/workspace/tmp" "$O/workspace/media" "$O/media/tool-file-transfer" \
+           "$O/media/browser" "$O/browser/claw/user-data/Default/Cache" \
+           "$O/browser/claw/user-data/Default/Code Cache" \
+           "$O/browser/claw/user-data/Default/Service Worker/CacheStorage" \
+           "$O/browser/claw/user-data/Default/Local Storage" \
+           "$O/browser/claw/user-data/GPUPersistentCache/GPUCache/abc" \
+           "$O/browser/openclaw/user-data/Default/GPUCache"
+  printf '{"v":1}\n' > "$O/openclaw.json"
+  printf 'TOKEN-SECRETO\n' > "$O/credentials/token.txt"
+  printf 'node\n' > "$O/tools/node/bin"; printf 'release\n' > "$O/git-install/openclaw.tgz"
+  printf 'cache\n' > "$O/npm/paquete"; printf 'temporal\n' > "$O/tmp/t"
+  printf 'nativo\n' > "$O/backups/openclaw-backup.tar.gz"
+  printf 'temporal\n' > "$O/workspace/tmp/t"
+  printf 'RENDER-3D\n' > "$O/workspace/media/render.png"
+  printf 'paso\n' > "$O/media/tool-file-transfer/a"; printf 'captura\n' > "$O/media/browser/b"
+  printf 'cache\n' > "$O/browser/claw/user-data/Default/Cache/data_0"
+  printf 'cache\n' > "$O/browser/claw/user-data/Default/Code Cache/js"
+  printf 'cache\n' > "$O/browser/claw/user-data/Default/Service Worker/CacheStorage/sw"
+  printf 'sesion\n' > "$O/browser/claw/user-data/Default/Local Storage/leveldb"
+  : > "$O/browser/claw/user-data/GPUPersistentCache/GPUCache/abc/cache.db"
+  printf 'cache\n' > "$O/browser/openclaw/user-data/Default/GPUCache/data_0"
+  # /tools/ está anclado al inicio de la transferencia: sub/tools no se excluye, ni para
+  # el espejo ni para la pasada de snapshots.
+  printf 'legitimo\n' > "$O/sub/tools/legitimo.txt"
+  "$SQLITE3" "$O/sub/tools/dato.sqlite" 'create table u(y);' > /dev/null
+  "$SQLITE3" "$O/state/otra.sqlite" 'create table v(z);' > /dev/null
+  "$SQLITE3" "$O/state/openclaw.sqlite" \
+    'pragma journal_mode=wal; create table t(x); insert into t values (1);' > /dev/null
+  : > "$O/state/openclaw.sqlite-wal"
+  printf 'esto no es una base\n' > "$O/agents/main/agent/notas.db"
+  # Las bases nacen en el pasado: así el snapshot de la primera corrida es claramente más
+  # nuevo y la segunda lo puede saltar sin depender de la precisión del reloj.
+  touch -t 202610140000 "$O/state/openclaw.sqlite" "$O/state/openclaw.sqlite-wal" \
+    "$O/state/otra.sqlite" "$O/agents/main/agent/notas.db" "$O/sub/tools/dato.sqlite"
+}
+armar_home
+
+# openclaw de mentira: --version para la nota, message send anota el aviso.
 cat > "$SB/openclaw" <<EOS
 #!/bin/sh
 printf '%s\n' "\$*" >> "$SB/oc-llamadas"
 case "\$1 \$2" in
   "--version ") echo "OpenClaw 2026.9.7 (f8316c9)" ;;
-  "backup create")
-    out=""; prev=""
-    for a in "\$@"; do [ "\$prev" = --output ] && out="\$a"; prev="\$a"; done
-    case "\${FAKE_OC:-}" in falla) echo "Error: disco lleno" >&2; exit 1 ;; esac
-    mkdir -p "$SB/estado/.openclaw"; echo "estado \$\$" > "$SB/estado/.openclaw/openclaw.json"
-    a="\$out/2026-10-15T03-30-00.000Z-openclaw-backup.tar.gz"
-    tar -czf "\$a" -C "$SB/estado" .openclaw
-    v=true; [ "\${FAKE_OC:-}" = sin-verificar ] && v=false
-    printf '{\n  "archivePath": "%s",\n  "verified": %s\n}\n' "\$a" "\$v" ;;
   "message send")
     m=""; prev=""; for a in "\$@"; do [ "\$prev" = -m ] && m="\$a"; prev="\$a"; done
     printf '%s\n' "\$m" >> "$SB/avisos" ;;
@@ -78,127 +127,190 @@ EOS
 chmod +x "$SB/openclaw"
 mkdir -p "$SB/bin"; printf '#!/bin/sh\necho v24.19.0\n' > "$SB/bin/node"; chmod +x "$SB/bin/node"
 
-# ssh de mentira: anota argumentos, corre el receptor real. FAKE_SSH_FALLAS = cuántas
-# llamadas fallan primero; FAKE_SSH=sha-malo | mudo.
+# ssh de mentira: anota lo que le pasa rsync, quita las opciones de ssh y el usuario@host, y
+# corre el resto, que es el `rsync --server` del otro lado. Anota también ese lado, que es
+# lo que en gonserver pasa por rrsync.
 cat > "$SB/ssh" <<EOS
 #!/bin/sh
-n=\$(cat "$SB/ssh-n" 2>/dev/null || echo 0); n=\$((n + 1)); echo \$n > "$SB/ssh-n"
 printf '%s\n' "\$*" >> "$SB/ssh-llamadas"
-for a in "\$@"; do host="\$nombre"; nombre="\$a"; done
-if [ "\$n" -le "\${FAKE_SSH_FALLAS:-0}" ]; then cat > /dev/null; echo "ssh: connect to host \${host#*@}: Network is unreachable" >&2; exit 255; fi
-case "\${FAKE_SSH:-}" in
-  mudo) echo \$\$ > "$SB/ssh-pid"; exec sleep 30 ;;
-  sha-malo) cat > /dev/null; echo 0000; exit 0 ;;
-esac
-SSH_ORIGINAL_COMMAND="\$nombre" RECIBE_BASE="$SB/servidor" RECIBE_HOY=$F sh "$RECEPTOR" openclaw
+while [ \$# -gt 0 ]; do
+  case "\$1" in
+    -i|-o) shift 2 ;;
+    *@*) shift; break ;;
+    *) shift ;;
+  esac
+done
+printf '%s\n' "\$*" >> "$SB/servidor-llamadas"
+exec "\$@"
 EOS
 chmod +x "$SB/ssh"
 
+# rsync de mentira para los caminos de falla. FAKE_RSYNC_FALLAS = cuántas llamadas fallan
+# primero; FAKE_RSYNC = mudo | max-delete.
+cat > "$SB/rsync-falso" <<EOS
+#!/bin/sh
+n=\$(cat "$SB/rsync-n" 2>/dev/null || echo 0); n=\$((n + 1)); echo \$n > "$SB/rsync-n"
+printf '%s\n' "\$*" >> "$SB/rsync-llamadas"
+if [ "\$n" -le "\${FAKE_RSYNC_FALLAS:-0}" ]; then
+  echo "rsync: connect to host failed: Network is unreachable" >&2; exit 255
+fi
+case "\${FAKE_RSYNC:-}" in
+  mudo) echo \$\$ > "$SB/rsync-pid"; exec sleep 30 ;;
+  max-delete) case "\$*" in
+      *--max-delete=*) echo "Deletions stopped due to --max-delete limit (7 skipped)"; exit 25 ;;
+    esac ;;
+esac
+printf 'Number of files transferred: 3\nTotal sent: 100 B\nsent 100 bytes  received 20 bytes\n'
+EOS
+chmod +x "$SB/rsync-falso"
+
 correr() { # variables extra como argumentos de env
-  rm -f "$SB/ssh-n"
-  env HOME="$H" PATH="$SB/bin:$PATH" RC_DIR="$SB/local" RC_LOG="$SB/log" RC_FECHA="$F" OPENCLAW_BIN="$SB/openclaw" \
-    RC_SSH="$SB/ssh" RC_ESPERA=0 RC_LLAVE="$H/.ssh/claw_goncloud" "$@" /bin/bash "$S"
+  rm -f "$SB/rsync-n"
+  env HOME="$H" PATH="$SB/bin:$PATH" RC_DIR="$L" RC_LOG="$SB/log" RC_FECHA="$F" \
+    OPENCLAW_BIN="$SB/openclaw" RC_SSH="$SB/ssh" RC_RSYNC="$RSYNC_REAL" RC_SQLITE3="$SQLITE3" \
+    RC_DESTINO="$D" RC_ESPERA=0 RC_LLAVE="$H/.ssh/claw_mini_espejo" "$@" /bin/bash "$S"
 }
 lanzar() { # como correr, en segundo plano; deja el pid del script en PID
-  rm -f "$SB/ssh-n" "$SB/ssh-pid"
-  env HOME="$H" PATH="$SB/bin:$PATH" RC_DIR="$SB/local" RC_LOG="$SB/log" RC_FECHA="$F" OPENCLAW_BIN="$SB/openclaw" \
-    RC_SSH="$SB/ssh" RC_ESPERA=0 RC_LLAVE="$H/.ssh/claw_goncloud" "$@" /bin/bash "$S" &
+  rm -f "$SB/rsync-n" "$SB/rsync-pid"
+  env HOME="$H" PATH="$SB/bin:$PATH" RC_DIR="$L" RC_LOG="$SB/log" RC_FECHA="$F" \
+    OPENCLAW_BIN="$SB/openclaw" RC_SSH="$SB/ssh" RC_RSYNC="$SB/rsync-falso" RC_SQLITE3="$SQLITE3" \
+    RC_DESTINO="$D" RC_ESPERA=0 RC_LLAVE="$H/.ssh/claw_mini_espejo" "$@" /bin/bash "$S" &
   PID=$!
-  for _ in $(seq 100); do [ -s "$SB/ssh-pid" ] && return 0; sleep 0.1; done
-  fail "la corrida no llegó a la subida"
+  for _ in $(seq 100); do [ -s "$SB/rsync-pid" ] && return 0; sleep 0.1; done
+  fail "la corrida no llegó a la primera transferencia"
 }
 avisos() { [ -f "$SB/avisos" ] && wc -l < "$SB/avisos" | tr -d ' ' || echo 0; }
-L="$SB/local"; SV="$SB/servidor/openclaw"
+hay() { [ -e "$D/$1" ] || fail "falta $1 en el espejo${2:+ ($2)}"; }
+no_hay() { [ -e "$D/$1" ] && fail "el espejo trae $1${2:+ ($2)}"; return 0; }
 
-# 1
+# 1. Destino vacío: nada de home/ ni bases/ existe todavía.
 correr; rc=$?
 [ "$rc" -eq 0 ] || { cat "$SB/log"; fail "la corrida buena salió $rc"; }
-for t in backup extras; do
-  [ -f "$L/openclaw-$t-$F.tar.gz" ] || fail "no quedó openclaw-$t-$F.tar.gz en la Mac"
-  [ "$(sha "$SV/openclaw-$t-$F.tar.gz" 2>/dev/null)" = "$(sha "$L/openclaw-$t-$F.tar.gz")" ] \
-    || fail "openclaw-$t-$F.tar.gz no llegó igual al servidor"
-done
-tar -tzf "$L/openclaw-backup-$F.tar.gz" | grep -q '^\.openclaw/openclaw.json$' || fail "el backup no es el que creó openclaw"
-[ "$(avisos)" = 0 ] || fail "una corrida buena avisó"
-grep -q -- "^backup create --output $L/.tmp.[^ ]*/crear --verify --json$" "$SB/oc-llamadas" \
-  || fail "backup create no se llamó como se espera: $(cat "$SB/oc-llamadas")"
-[ "$(head -1 "$SB/ssh-llamadas")" = "-i $H/.ssh/claw_goncloud -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 clawbackup@10.13.13.1 openclaw-backup-$F.tar.gz" ] \
-  || fail "ssh no se llamó como se espera: $(head -1 "$SB/ssh-llamadas")"
+[ "$(avisos)" = 0 ] || fail "una corrida buena avisó: $(cat "$SB/avisos")"
 grep -q "terminado sin fallas" "$SB/log" || fail "el log no cierra la corrida buena"
+for r in home/.openclaw/openclaw.json home/.openclaw/credentials/token.txt \
+         "home/.openclaw/browser/claw/user-data/Default/Local Storage/leveldb" \
+         home/.openclaw/sub/tools/legitimo.txt \
+         home/.ssh/claw_mini_espejo home/.zshrc home/.claude.json home/.claude/settings.json \
+         home/bin/respaldo-completo.sh home/goncloud-autoupdate/actualizar.sh \
+         home/Library/LaunchAgents/ai.openclaw.gateway.plist \
+         home/Library/LaunchAgents/cc.goncloud.forja-1.plist \
+         bases/.openclaw/state/openclaw.sqlite bases/.openclaw/state/otra.sqlite \
+         bases/.openclaw/agents/main/agent/notas.db \
+         bases/.openclaw/sub/tools/dato.sqlite RESPALDO.txt LISTO; do
+  hay "$r"
+done
+for r in home/.openclaw/tools home/.openclaw/git-install home/.openclaw/npm \
+         home/.openclaw/tmp home/.openclaw/backups home/.openclaw/workspace/tmp \
+         home/.openclaw/workspace/media home/.openclaw/media/tool-file-transfer \
+         home/.openclaw/media/browser \
+         home/.openclaw/browser/claw/user-data/Default/Cache \
+         "home/.openclaw/browser/claw/user-data/Default/Code Cache" \
+         "home/.openclaw/browser/claw/user-data/Default/Service Worker/CacheStorage" \
+         home/.openclaw/browser/claw/user-data/GPUPersistentCache \
+         home/.openclaw/browser/openclaw/user-data/Default/GPUCache \
+         home/.openclaw/state/openclaw.sqlite home/.openclaw/state/openclaw.sqlite-wal \
+         home/.openclaw/state/otra.sqlite \
+         home/.openclaw/agents/main/agent/notas.db home/.claude/cache \
+         home/.local home/Library/Preferences; do
+  no_hay "$r" "tendría que estar excluido o no ser una raíz"
+done
+# El snapshot es una base de verdad, no una copia del archivo abierto.
+[ "$("$SQLITE3" "$D/bases/.openclaw/state/openclaw.sqlite" 'pragma integrity_check')" = ok ] \
+  || fail "el snapshot de openclaw.sqlite no pasa integrity_check"
+# El *.db que no es una base viaja tal cual, byte por byte.
+cmp -s "$H/.openclaw/agents/main/agent/notas.db" "$D/bases/.openclaw/agents/main/agent/notas.db" \
+  || fail "el *.db que no es una base no se copió tal cual"
+[ "$(head -1 "$SB/ssh-llamadas" | cut -d' ' -f1-14)" = "-i $H/.ssh/claw_mini_espejo -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4" ] \
+  || fail "ssh no se llamó como se espera: $(head -1 "$SB/ssh-llamadas")"
+# Lo que openrsync le manda al otro lado es lo que rrsync tiene que aceptar en gonserver.
+# Con -a mandaría -g -o, que clawbackup no puede poner, y con -R el --relative largo, que
+# rrsync rechaza. La lista blanca sale de long_opts de support/rrsync (rsync 3.2.8).
+grep -qE '(^| )(-g|-o|--owner|--group|--relative)( |$)' "$SB/servidor-llamadas" \
+  && fail "openrsync le mandó dueño, grupo o --relative al servidor: $(grep -nE '(^| )(-g|-o|--owner|--group|--relative)( |$)' "$SB/servidor-llamadas" | head -1)"
+tr ' ' '\n' < "$SB/servidor-llamadas" | grep '^--' | sort -u > "$SB/largas"
+while IFS= read -r opcion; do
+  case "${opcion%%=*}" in
+    --server|--sender|--delete|--delete-before|--delete-after|--delete-during|--delete-excluded|--max-delete|--dirs|--timeout|--stats|--no-motd) ;;
+    *) fail "openrsync le manda $opcion al servidor y no está en la lista que rrsync permite" ;;
+  esac
+done < "$SB/largas"
+grep -q -- '--delete-excluded' "$SB/largas" || fail "ninguna transferencia pidió --delete-excluded"
 ls -A "$L" | grep -q '^\.' && fail "quedó el lock o un temporal: $(ls -A "$L" | tr '\n' ' ')"
 
 # 2
-tar -tzf "$L/openclaw-extras-$F.tar.gz" > "$SB/extras.txt"
-for r in Library/LaunchAgents/ai.openclaw.gateway.plist Library/LaunchAgents/ai.goncloud.respaldo-completo.plist \
-         goncloud-autoupdate/actualizar.sh .claude/settings.json .claude.json .ssh/claw_goncloud .zshrc \
-         .local/bin/herramienta; do
-  grep -q "home/$r\$" "$SB/extras.txt" || fail "los extras no traen ~/$r"
-done
-grep -q "com.apple.otro.plist" "$SB/extras.txt" && fail "los extras traen un plist ajeno"
-grep -q "\.ssh/s\$" "$SB/extras.txt" && fail "los extras traen un socket"
-grep -qx "${S#/}" "$SB/extras.txt" || fail "los extras no traen el script instalado"
-grep -qx "$(dirname "${S#/}")/respaldo-comun.sh" "$SB/extras.txt" || fail "los extras no traen la librería que el script carga"
-grep -qx "${L#/}/RESPALDO-EXTRAS.txt" "$SB/extras.txt" || fail "los extras no traen su nota"
-tar -xzOf "$L/openclaw-extras-$F.tar.gz" "${L#/}/RESPALDO-EXTRAS.txt" | grep -qx "omitido (no existe): ~/.openclaw-state" \
-  || fail "la nota no dice qué faltó"
-tar -xzOf "$L/openclaw-extras-$F.tar.gz" "${L#/}/RESPALDO-EXTRAS.txt" | sed -n '2,3p' > "$SB/versiones"
-[ "$(cat "$SB/versiones")" = "openclaw: OpenClaw 2026.9.7 (f8316c9)
-node: v24.19.0 ($SB/bin/node)" ] || fail "la nota no trae las versiones: $(cat "$SB/versiones")"
-grep -q "extras: omitido (no existe): ~/.openclaw-state" "$SB/log" || fail "el log no dice qué faltó"
+N="$D/RESPALDO.txt"
+grep -qx "openclaw: OpenClaw 2026.9.7 (f8316c9)" "$N" || fail "la nota no trae la versión de OpenClaw: $(cat "$N")"
+grep -qx "node: v24.19.0 ($SB/bin/node)" "$N" || fail "la nota no trae la versión de node"
+grep -qx "Raíces requeridas que faltaban: ninguna" "$N" || fail "la nota inventó raíces requeridas faltantes"
+grep -qx "Raíces opcionales ausentes: ~/.openclaw-state" "$N" || fail "la nota no dice qué opcional faltó: $(cat "$N")"
+grep -qx "Bases copiadas tal cual, sin snapshot: .openclaw/agents/main/agent/notas.db" "$N" \
+  || fail "la nota no dice qué base se copió tal cual: $(cat "$N")"
+grep -q 'muse-bin' "$N" || fail "la nota no lista ~/.local/bin"
+grep -qE 'TOKEN-SECRETO|LLAVE-PRIVADA-SECRETA|binario-grande' "$N" \
+  && fail "la nota trae el contenido de un archivo, no solo nombres y tamaños"
+grep -qE '^  total: [1-9][0-9]* bytes$' "$D/LISTO" || fail "LISTO no suma los bytes enviados: $(cat "$D/LISTO")"
+grep -q "snapshots nuevos" "$D/LISTO" || fail "LISTO no cuenta los snapshots: $(cat "$D/LISTO")"
+grep -q "bases: 3 snapshots nuevos, 0 sin cambios" "$SB/log" \
+  || fail "la primera corrida no hizo los snapshots: $(grep bases: "$SB/log")"
 
 # 3
-for d in 20261011 20261012 20261013; do
-  for t in backup extras; do printf 'viejo\n' > "$L/openclaw-$t-$d.tar.gz"; done
-done
-correr || fail "la corrida con archivos viejos falló"
-[ "$(cd "$L" && ls openclaw-* | tr '\n' ' ')" = "openclaw-backup-$F.tar.gz openclaw-extras-$F.tar.gz " ] \
-  || fail "no quedó solo el más nuevo de cada tipo: $(ls "$L" | tr '\n' ' ')"
-for t in backup extras; do printf 'viejo\n' > "$L/openclaw-$t-20261014.tar.gz"; done
-correr RC_GUARDAR=0 || fail "la corrida con RC_GUARDAR=0 falló"
-[ "$(cd "$L" && ls openclaw-* | tr '\n' ' ')" = "openclaw-backup-$F.tar.gz openclaw-extras-$F.tar.gz " ] \
-  || fail "RC_GUARDAR=0 no se trató como 1: $(ls "$L" | tr '\n' ' ')"
+printf 'basura\n' > "$D/home/.openclaw/basura-previa.txt"
+mkdir -p "$D/home/.openclaw/tools"; printf 'viejo\n' > "$D/home/.openclaw/tools/antes-copiado"
+printf 'basura\n' > "$D/bases/sobra.sqlite"
+: > "$SB/ssh-llamadas"
+correr || { cat "$SB/log"; fail "la segunda corrida falló"; }
+no_hay home/.openclaw/basura-previa.txt "basura que ya estaba en el receptor"
+no_hay home/.openclaw/tools "un archivo que antes se copiaba y ahora está excluido"
+no_hay bases/sobra.sqlite "basura dentro de bases/"
+grep -q "bases: 0 snapshots nuevos, 3 sin cambios" "$SB/log" \
+  || fail "la segunda corrida volvió a copiar bases que no cambiaron: $(grep bases: "$SB/log" | tail -1)"
+[ "$(avisos)" = 0 ] || fail "la segunda corrida avisó"
 
 # 4
-: > "$SB/ssh-llamadas"
-correr FAKE_SSH_FALLAS=2 || { cat "$SB/log"; fail "no reintentó la subida"; }
-[ "$(awk '{ print $(NF-1) }' "$SB/ssh-llamadas" | tr '\n' ' ')" = "clawbackup@10.13.13.1 clawbackup@100.127.167.103 clawbackup@10.13.13.1 clawbackup@10.13.13.1 " ] \
-  || fail "los intentos no alternaron servidores: $(awk '{ print $(NF-1) }' "$SB/ssh-llamadas" | tr '\n' ' ')"
-grep -q "openclaw-backup-$F.tar.gz: intento 2 a 100.127.167.103 falló (ssh: connect to host 100.127.167.103: Network is unreachable" "$SB/log" \
+"$SQLITE3" "$H/.openclaw/state/openclaw.sqlite" 'insert into t values (2);' > /dev/null
+rm -f "$H/.openclaw/sub/tools/dato.sqlite"
+correr || { cat "$SB/log"; fail "la corrida con una base cambiada falló"; }
+grep -q "bases: 1 snapshots nuevos, 1 sin cambios" "$SB/log" \
+  || fail "no rehizo solo la base que cambió: $(grep bases: "$SB/log" | tail -1)"
+[ -e "$L/bases/.openclaw/sub/tools/dato.sqlite" ] && fail "no podó el snapshot local de una base que ya no existe"
+no_hay bases/.openclaw/sub/tools/dato.sqlite "snapshot de una base que ya no existe"
+grep -q "snapshot podado, su base ya no existe: .openclaw/sub/tools/dato.sqlite" "$SB/log" \
+  || fail "el log no dice qué snapshot podó"
+[ "$("$SQLITE3" "$D/bases/.openclaw/state/openclaw.sqlite" 'select count(*) from t')" = 2 ] \
+  || fail "el snapshot nuevo no trae el cambio de la base"
+
+# 5
+: > "$SB/rsync-llamadas"
+correr RC_RSYNC="$SB/rsync-falso" FAKE_RSYNC_FALLAS=2 || { cat "$SB/log"; fail "no reintentó la transferencia"; }
+[ "$(awk '{ print $NF }' "$SB/rsync-llamadas" | head -3 | sed "s|:.*||" | tr '\n' ' ')" = "clawbackup@10.13.13.1 clawbackup@100.127.167.103 clawbackup@10.13.13.1 " ] \
+  || fail "los intentos no alternaron servidores: $(awk '{ print $NF }' "$SB/rsync-llamadas" | head -3 | tr '\n' ' ')"
+grep -q "home/: intento 2 a 100.127.167.103 falló (rsync: connect to host failed" "$SB/log" \
   || fail "el log no nombra el intento que falló"
 [ "$(avisos)" = 0 ] || fail "un reintento que terminó bien avisó"
 
-# 5
-rm -rf "$SB/servidor"
-correr FAKE_SSH_FALLAS=99; rc=$?
-[ "$rc" -eq 1 ] || fail "sin subir nada no salió 1 (rc=$rc)"
+# 6
+rm -rf "$D"; rm -f "$SB/avisos"
+correr RC_RSYNC="$SB/rsync-falso" FAKE_RSYNC_FALLAS=99; rc=$?
+[ "$rc" -eq 1 ] || fail "sin espejar nada no salió 1 (rc=$rc)"
 [ "$(avisos)" = 1 ] || fail "esperaba exactamente un aviso, hubo $(avisos)"
-[ "$(cat "$SB/avisos")" = "El respaldo completo de la Mac mini a gonserver falló: openclaw-backup-$F.tar.gz no se subió tras 3 intento(s): ssh: connect to host 10.13.13.1: Network is unreachable; openclaw-extras-$F.tar.gz no se subió tras 3 intento(s): ssh: connect to host 10.13.13.1: Network is unreachable. Revisa $SB/log." ] \
-  || fail "el aviso no trae las dos causas: $(cat "$SB/avisos")"
+grep -q "El respaldo completo de la Mac mini a gonserver falló: home/ no se espejó tras 3 intento(s): rsync: connect to host failed" "$SB/avisos" \
+  || fail "el aviso no trae la causa: $(cat "$SB/avisos")"
 grep -q -- "message send --channel telegram -t 6470689715 -m El respaldo completo" "$SB/oc-llamadas" \
   || fail "el aviso no salió por Telegram al chat de David"
-[ -f "$L/openclaw-backup-$F.tar.gz" ] && [ -f "$L/openclaw-extras-$F.tar.gz" ] || fail "una subida fallida borró el archivo local"
+[ -e "$D/LISTO" ] && fail "una corrida fallida escribió el sello"
 [ -e "$L/.lock" ] && fail "el lock quedó tomado tras fallar"
 rm -f "$SB/avisos"
 
-# 6
-correr FAKE_SSH=sha-malo RC_INTENTOS=2; rc=$?
-[ "$rc" -eq 1 ] || fail "un sha256 distinto no hizo fallar la corrida (rc=$rc)"
-grep -q "openclaw-backup-$F.tar.gz no se subió tras 2 intento(s): el sha256 no coincide (servidor: 0000)" "$SB/log" \
-  || fail "el log no dice que el sha256 no coincide"
+# 7. Con el log en blanco: la corrida 6 dejó líneas de "intento" de todas las raíces.
+rm -rf "$D"; : > "$SB/log"
+correr RC_RSYNC="$SB/rsync-falso" FAKE_RSYNC=max-delete; rc=$?
+[ "$rc" -eq 1 ] || fail "pasarse del tope de borrados no hizo fallar la corrida (rc=$rc)"
+grep -q "FALLA: home/.openclaw/ pasó el tope de 20000 borrados: revisa el origen y, si el cambio es a propósito, sube RC_MAX_BORRADOS" "$SB/log" \
+  || fail "el log no nombra el tope ni la variable: $(grep FALLA "$SB/log")"
+[ "$(grep -c 'home/.openclaw/: intento' "$SB/log")" = 0 ] || fail "reintentó un tope de borrados"
+[ -e "$D/LISTO" ] && fail "una corrida con tope de borrados escribió el sello"
 rm -f "$SB/avisos"
-
-# 7
-for modo in falla sin-verificar; do
-  rm -rf "$SB/servidor" "$L"
-  correr FAKE_OC=$modo; rc=$?
-  [ "$rc" -eq 1 ] || fail "backup create en modo $modo no hizo fallar la corrida (rc=$rc)"
-  [ -f "$SV/openclaw-extras-$F.tar.gz" ] || fail "con backup create en modo $modo los extras no se subieron"
-  [ -e "$SV/openclaw-backup-$F.tar.gz" ] && fail "con backup create en modo $modo igual se subió un backup"
-  [ "$(avisos)" = 1 ] || fail "backup create en modo $modo no avisó exactamente una vez"
-  rm -f "$SB/avisos"
-done
-grep -q "FALLA: openclaw backup create falló: Error: disco lleno" "$SB/log" || fail "el log no trae la causa de backup create"
-grep -q "FALLA: openclaw backup create no verificó el archivo" "$SB/log" || fail "el log no dice que no verificó"
 
 # 8
 yo="$$ $(ps -o lstart= -p $$ | tr -s ' ')"
@@ -213,60 +325,73 @@ grep -q "lock huérfano" "$SB/log" || fail "no reportó el lock huérfano"
 
 # 9
 t0=$(date +%s)
-correr FAKE_SSH=mudo RC_TOPE=1 RC_INTENTOS=2; rc=$?
-[ "$rc" -eq 1 ] || fail "una subida muda no salió 1 (rc=$rc)"
-[ $(( $(date +%s) - t0 )) -lt 20 ] || fail "una subida muda retuvo la corrida más de 20 s"
-grep -q "openclaw-extras-$F.tar.gz no se subió tras 2 intento(s): sin respuesta en 1s" "$SB/log" \
-  || fail "el log no dice que la subida quedó muda"
+correr RC_RSYNC="$SB/rsync-falso" FAKE_RSYNC=mudo RC_TOPE=1 RC_INTENTOS=2; rc=$?
+[ "$rc" -eq 1 ] || fail "una transferencia muda no salió 1 (rc=$rc)"
+[ $(( $(date +%s) - t0 )) -lt 30 ] || fail "una transferencia muda retuvo la corrida más de 30 s"
+grep -q "home/ no se espejó tras 2 intento(s): rsync salió .* sin decir nada (tope de 1s)" "$SB/log" \
+  || fail "el log no dice que la transferencia quedó muda: $(grep 'no se espejó' "$SB/log" | tail -1)"
+rm -f "$SB/avisos"
 
 # 11
-rm -rf "$SB/servidor" "$L"; rm -f "$SB/avisos"
-printf 'secreto\n' > "$H/.claude/ilegible"; chmod 000 "$H/.claude/ilegible"
+rm -rf "$D" "$L"; rm -f "$SB/avisos"
+mkdir -p "$SB/aparte"
+mv "$H/.zshrc" "$H/goncloud-autoupdate" "$SB/aparte/"
 correr; rc=$?
-chmod 600 "$H/.claude/ilegible"; rm -f "$H/.claude/ilegible"
-[ "$rc" -eq 1 ] || fail "un extra ilegible no hizo fallar la corrida (rc=$rc)"
-[ "$(grep -c "extras: tar falló en el intento" "$SB/log")" = 2 ] || fail "no reintentó armar los extras"
-grep -q "FALLA: no se pudo armar los extras: .*ilegible" "$SB/log" || fail "el log no nombra el extra ilegible"
-[ -e "$SV/openclaw-extras-$F.tar.gz" ] && fail "se subieron extras incompletos"
-[ -f "$SV/openclaw-backup-$F.tar.gz" ] || fail "con los extras rotos el backup no se subió"
-[ "$(avisos)" = 1 ] || fail "los extras rotos no avisaron exactamente una vez"
+mv "$SB/aparte/.zshrc" "$SB/aparte/goncloud-autoupdate" "$H/"
+[ "$rc" -eq 1 ] || fail "faltar una raíz requerida no hizo fallar la corrida (rc=$rc)"
+[ "$(avisos)" = 1 ] || fail "faltar una raíz requerida no avisó exactamente una vez: $(avisos)"
+[ "$(cat "$SB/avisos")" = "El respaldo completo de la Mac mini a gonserver falló: faltan raíces requeridas: ~/.zshrc, ~/goncloud-autoupdate. Revisa $SB/log." ] \
+  || fail "el aviso no nombra las raíces que faltan: $(cat "$SB/avisos")"
+hay home/.openclaw/openclaw.json "con una raíz requerida ausente las demás igual se espejan"
+no_hay LISTO "una corrida con una raíz requerida ausente no sella"
+grep -qx "Raíces requeridas que faltaban: ~/.zshrc, ~/goncloud-autoupdate" "$D/RESPALDO.txt" \
+  || fail "la nota no dice qué requerido faltó: $(cat "$D/RESPALDO.txt")"
+rm -f "$SB/avisos"
+# 11c. Sin ningún ai.openclaw.*.plist la corrida falla, aunque la carpeta Library/
+# LaunchAgents exista: la raíz es la carpeta entera, así que su sola presencia ya no
+# prueba que esté el plist que levanta el gateway en una Mac nueva.
+rm -rf "$D" "$L"; rm -f "$SB/avisos"
+mv "$H/Library/LaunchAgents/ai.openclaw.gateway.plist" "$SB/aparte/"
+correr; rc=$?
+mv "$SB/aparte/ai.openclaw.gateway.plist" "$H/Library/LaunchAgents/"
+[ "$rc" -eq 1 ] || fail "sin el plist del gateway la corrida no falló (rc=$rc)"
+grep -q "no hay ningún ~/Library/LaunchAgents/ai.openclaw.\*.plist" "$SB/log" \
+  || fail "el log no nombra el plist del gateway que falta: $(grep FALLA "$SB/log" | tail -1)"
+[ "$(avisos)" = 1 ] || fail "sin el plist del gateway no avisó exactamente una vez: $(avisos)"
+no_hay LISTO "una corrida sin el plist del gateway no sella"
+hay home/Library/LaunchAgents/ai.goncloud.respaldo-completo.plist \
+  "sin el plist del gateway los demás plists igual se espejan"
+rm -f "$SB/avisos"
+# Una fila mal escrita no se ignora: la corrida no sube nada.
+rm -rf "$D" "$L"
+sed 's|^\.claude     /cache/|.claude /cache/|' "$REPO/scripts/mac/respaldo-excluye.txt" > "$SB/excluye-mal.txt"
+correr RC_EXCLUYE="$SB/excluye-mal.txt"; rc=$?
+[ "$rc" -eq 1 ] || fail "una fila sin separar no detuvo la corrida (rc=$rc)"
+grep -q "respaldo-excluye.txt tiene filas inválidas" "$SB/log" || fail "el log no dice qué fila está mal"
+[ -e "$D" ] && fail "con la lista de exclusión rota igual subió algo"
+rm -f "$SB/avisos"
 
 # 12
-rm -rf "$SB/servidor" "$L"; rm -f "$SB/avisos"
-lanzar FAKE_SSH=mudo RC_TOPE=60
-ls -d "$L"/.tmp.* > /dev/null 2>&1 || fail "no había temporal a media subida"
+rm -rf "$D" "$L"; rm -f "$SB/avisos"
+lanzar FAKE_RSYNC=mudo RC_TOPE=60
+ls -d "$L"/.tmp.* > /dev/null 2>&1 || fail "no había temporal a media transferencia"
 t0=$(date +%s); kill -TERM "$PID"; wait "$PID"; rc=$?
-[ "$rc" -eq 1 ] || fail "SIGTERM a media subida no salió 1 (rc=$rc)"
-[ $(( $(date +%s) - t0 )) -lt 10 ] || fail "SIGTERM esperó a que terminara la subida"
-kill -0 "$(cat "$SB/ssh-pid")" 2>/dev/null && { kill "$(cat "$SB/ssh-pid")"; fail "SIGTERM dejó viva la subida"; }
+[ "$rc" -eq 1 ] || fail "SIGTERM a media transferencia no salió 1 (rc=$rc)"
+[ $(( $(date +%s) - t0 )) -lt 10 ] || fail "SIGTERM esperó a que terminara la transferencia"
+kill -0 "$(cat "$SB/rsync-pid")" 2>/dev/null && { kill "$(cat "$SB/rsync-pid")"; fail "SIGTERM dejó viva la transferencia"; }
 ls -A "$L" | grep -q '^\.' && fail "SIGTERM dejó: $(ls -A "$L" | grep '^\.' | tr '\n' ' ')"
 [ "$(avisos)" = 1 ] || fail "SIGTERM no avisó exactamente una vez: $(avisos)"
 grep -q "falló: corrida interrumpida por SIGTERM\. Revisa" "$SB/avisos" || fail "el aviso no dice que fue SIGTERM: $(cat "$SB/avisos")"
 
 # 13
 rm -f "$SB/avisos"
-lanzar FAKE_SSH=mudo RC_TOPE=60
-kill -KILL "$PID"; wait "$PID" 2>/dev/null; kill "$(cat "$SB/ssh-pid")" 2>/dev/null
+lanzar FAKE_RSYNC=mudo RC_TOPE=60
+kill -KILL "$PID"; wait "$PID" 2>/dev/null; kill "$(cat "$SB/rsync-pid")" 2>/dev/null
 set -- "$L"/.tmp.*
 [ -d "$1" ] || fail "SIGKILL no dejó temporal"
 correr || { cat "$SB/log"; fail "la corrida tras un SIGKILL falló"; }
 ls -A "$L" | grep -q '^\.' && fail "la corrida tras un SIGKILL dejó: $(ls -A "$L" | grep '^\.' | tr '\n' ' ')"
 grep -q "temporal de una corrida anterior borrado: $(basename "$1")" "$SB/log" || fail "el log no dice qué temporal viejo borró"
-
-# 14
-rm -rf "$SB/servidor" "$L"; rm -f "$SB/avisos"
-mkdir -p "$SB/aparte"
-mv "$H/Library/LaunchAgents/ai.openclaw.gateway.plist" "$H/goncloud-autoupdate" "$H/.zshrc" "$SB/aparte/"
-correr; rc=$?
-mv "$SB/aparte/ai.openclaw.gateway.plist" "$H/Library/LaunchAgents/"; mv "$SB/aparte/goncloud-autoupdate" "$SB/aparte/.zshrc" "$H/"
-[ "$rc" -eq 1 ] || fail "faltar extras requeridos no hizo fallar la corrida (rc=$rc)"
-[ "$(avisos)" = 1 ] || fail "faltar extras requeridos no avisó exactamente una vez: $(avisos)"
-[ "$(cat "$SB/avisos")" = "El respaldo completo de la Mac mini a gonserver falló: faltan extras requeridos: ~/Library/LaunchAgents/ai.openclaw.*.plist, ~/goncloud-autoupdate, ~/.zshrc. Revisa $SB/log." ] \
-  || fail "el aviso no nombra los requeridos que faltan: $(cat "$SB/avisos")"
-[ -f "$SV/openclaw-extras-$F.tar.gz" ] || fail "con requeridos faltantes no subió los extras que hay"
-[ -f "$SV/openclaw-backup-$F.tar.gz" ] || fail "con requeridos faltantes no subió el backup"
-tar -xzOf "$SV/openclaw-extras-$F.tar.gz" "${L#/}/RESPALDO-EXTRAS.txt" | grep -qx "falta (requerido): ~/.zshrc" \
-  || fail "la nota no dice qué requerido faltó"
 
 # 10
 sed -e "s|__HOME__|/Users/gon|g" -e "s|__NODE_BIN__|/Users/gon/.openclaw/tools/node-v24.19.0/bin|g" "$P" > "$SB/p.plist"
@@ -282,4 +407,31 @@ assert d["StandardOutPath"] == "/Users/gon/Library/Logs/goncloud/respaldo-comple
 assert not d.get("KeepAlive") and not d.get("RunAtLoad")
 E
 
-echo "ok: respaldo completo verificado, subido con sha256, reintentos, retención local y aviso solo al fallar"
+# 14. Un snapshot que no se puede guardar es una falla, no un silencio. Si el mv al árbol
+# de bases/ falla (disco lleno es el caso real), se queda el snapshot de ayer; sin esto la
+# corrida sellaba LISTO igual, el vigía lo veía fresco y nadie se enteraba de que las bases
+# llevaban días sin actualizarse. Se provoca dejando sin permiso de escritura la carpeta
+# donde va el snapshot.
+rm -rf "$D"; rm -f "$SB/avisos"
+armar_home
+correr || { cat "$SB/log"; fail "la corrida previa al caso 14 falló"; }
+carpeta_base="$L/bases/.openclaw/state"
+[ -f "$carpeta_base/openclaw.sqlite" ] || fail "no había snapshot de state/openclaw.sqlite para el caso 14"
+# El sello de la corrida buena se quita para que lo que se mire después sea si la corrida
+# fallida escribió uno nuevo, no el que dejó esta.
+rm -f "$D/LISTO"
+# La base cambia para que el snapshot se tenga que rehacer, y su carpeta queda de solo
+# lectura para que el mv no pueda entrar.
+"$SQLITE3" "$H/.openclaw/state/openclaw.sqlite" "INSERT INTO t VALUES ('caso14');" 2>/dev/null \
+  || fail "no se pudo tocar la base del caso 14"
+chmod 500 "$carpeta_base"
+correr; rc=$?
+chmod 700 "$carpeta_base"
+[ "$rc" -eq 1 ] || fail "un snapshot que no se pudo guardar no hizo fallar la corrida (rc=$rc)"
+grep -q "FALLA: no se pudo guardar el snapshot de" "$SB/log" \
+  || fail "el log no dice que el snapshot no se pudo guardar: $(tail -5 "$SB/log")"
+[ "$(avisos)" = 1 ] || fail "un snapshot que no se pudo guardar no avisó exactamente una vez: $(avisos)"
+[ -e "$D/LISTO" ] && fail "con un snapshot sin guardar igual se escribió el sello"
+rm -f "$SB/avisos"
+
+echo "ok: espejo con filtros reales, snapshots idempotentes de las bases, poda, sello solo al terminar bien y aviso solo al fallar"

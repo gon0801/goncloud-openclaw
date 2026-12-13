@@ -5,12 +5,19 @@
 # cliente manda el nombre del archivo como comando remoto (llega en SSH_ORIGINAL_COMMAND)
 # y los datos por stdin; aquí no hay shell ni otro comando posible.
 #
-#   openclaw  openclaw-backup-AAAAMMDD.tar.gz y openclaw-extras-AAAAMMDD.tar.gz
-#             en $RECIBE_BASE/openclaw, se guardan los 2 más nuevos de cada prefijo.
-#   hermes    hermes-backup-AAAAMMDD.tar.gz en $RECIBE_BASE/hermes (2), y el nombre viejo
-#             claw-backup-AAAAMMDD.tar.gz en $RECIBE_BASE/claw (8) para que el script
+#   hermes    hermes-backup-AAAAMMDD.tar o .tar.gz en $RECIBE_BASE/hermes (2), y el nombre
+#             viejo claw-backup-AAAAMMDD.tar.gz en $RECIBE_BASE/claw (8) para que el script
 #             anterior de la PC siga funcionando hasta que lo reemplacen.
 #   openbot   openbot-backup-AAAAMMDD.tar.gz en $RECIBE_BASE/openbot (2).
+#
+# Hermes pasó del .tar.gz al .tar sin comprimir para que restic deduplique los archivos
+# que no cambian; los dos nombres conviven durante el cambio. Se guardan los 2 más nuevos
+# por la fecha del nombre y, cuando un mismo día trae las dos extensiones, sobrevive el
+# .tar: el detalle y el porqué, en orden_de_retencion() más abajo.
+#
+# La Mac mini ya no manda un .tar.gz: sube un espejo con rsync a
+# /mnt/data/backups/openclaw-mini (llave propia con `command=` de rrsync), así que la
+# familia openclaw se fue de aquí.
 #
 # La fecha del nombre tiene que caer entre hoy-60 y hoy según el reloj del servidor (UTC,
 # adelante de la Mini y la PC, así que un cliente sano nunca manda una fecha futura):
@@ -22,8 +29,9 @@
 #
 # Éxito: imprime el sha256 del archivo guardado y sale 0. Falla: mensaje en stderr y
 # salida distinta de 0 (2 nombre, familia o fecha inválidos, 3 archivo corrupto, 4 pasa
-# del tope, 5 más viejo que los que se guardan). Nunca deja un archivo a medias: escribe a un temporal, lo valida con
-# `gzip -t` y lo renombra.
+# del tope, 5 más viejo que los que se guardan). Nunca deja un archivo a medias: escribe a
+# un temporal, lo valida (`gzip -t` el comprimido, `tar -tf` el .tar, que falla con un
+# archivo truncado) y lo renombra.
 set -eu
 umask 077
 
@@ -35,14 +43,34 @@ D8='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
 
 # shellcheck disable=SC2254  # $D8 es un patrón, no un literal
 case "$familia:$nombre" in
-  openclaw:openclaw-backup-$D8.tar.gz | openclaw:openclaw-extras-$D8.tar.gz)
-    dir="$BASE/openclaw"; guardar=2 ;;
-  hermes:hermes-backup-$D8.tar.gz) dir="$BASE/hermes"; guardar=2 ;;
+  hermes:hermes-backup-$D8.tar | hermes:hermes-backup-$D8.tar.gz)
+    dir="$BASE/hermes"; guardar=2 ;;
   hermes:claw-backup-$D8.tar.gz) dir="$BASE/claw"; guardar=8 ;;
   openbot:openbot-backup-$D8.tar.gz) dir="$BASE/openbot"; guardar=2 ;;
   *) echo "ERROR: nombre invalido para la familia '$familia'" >&2; exit 2 ;;
 esac
 prefijo="${nombre%-*}"
+# Las dos extensiones del mismo prefijo son la misma serie: una sola expresión las
+# reconoce en la revisión previa y en la poda, para que no se poden entre ellas.
+SERIE="^$prefijo-[0-9]{8}\.tar(\.gz)?\$"
+
+# Orden de retención: el día más nuevo primero y, dentro de un mismo día, el .tar antes
+# que el .tar.gz, para que de cada día sobreviva la copia del formato nuevo.
+#
+# Sin esto `sort -r` se queda con el .tar.gz: ".tar" es un prefijo de ".tar.gz", así que
+# el comprimido es el mayor de los dos y gana. Con los tres nombres que conviven durante
+# el cambio de Hermes (20261214.tar, 20261213.tar.gz, 20261213.tar) los 2 que se guardan
+# habrían sido el .tar del 14 y el .tar.gz del 13, podando justo el .tar del 13.
+#
+# Cada nombre se vuelve "AAAAMMDD<rango>\t<nombre>" y se ordena al revés, así que dentro
+# de un día el rango 1 (.tar) queda antes que el 0 (.tar.gz). Las familias que solo tienen
+# .tar.gz (claw-backup, openbot) llevan siempre rango 0 y conservan el orden de siempre.
+orden_de_retencion() {
+  awk '{
+    fecha = $0; sub(/^.*-/, "", fecha); sub(/\.tar(\.gz)?$/, "", fecha)
+    printf "%s%d\t%s\n", fecha, ($0 ~ /\.gz$/ ? 0 : 1), $0
+  }' | sort -r | cut -f2-
+}
 
 # Número de día de AAAAMMDD, con el año empezando en marzo para que febrero quede al
 # final. sh no tiene aritmética de fechas portable; el 1 delante evita el octal de "08".
@@ -51,7 +79,8 @@ dia() {
   [ "$m" -gt 2 ] || { y=$((y - 1)); m=$((m + 12)); }
   echo $((365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d))
 }
-fecha="${nombre##*-}"; fecha="${fecha%.tar.gz}"
+# Quitar .gz y después .tar deja la fecha igual con cualquiera de las dos extensiones.
+fecha="${nombre##*-}"; fecha="${fecha%.gz}"; fecha="${fecha%.tar}"
 hoy=$(dia "${RECIBE_HOY:-$(date -u +%Y%m%d)}"); n=$(dia "$fecha")
 if [ "$n" -gt "$hoy" ] || [ "$n" -lt $((hoy - 60)) ]; then
   echo "ERROR: fecha fuera de rango en '$nombre' (se aceptan de hoy-60 a hoy)" >&2; exit 2
@@ -60,8 +89,8 @@ fi
 mkdir -p "$dir"
 # Un día más viejo que los que se guardan se podaría al instante: el cliente creería
 # que quedó guardado. Se rechaza antes de leer nada.
-if ! { ls -1 "$dir" | grep -E "^$prefijo-[0-9]{8}\.tar\.gz\$"; echo "$nombre"; } \
-    | sort -ru | head -n "$guardar" | grep -qxF "$nombre"; then
+if ! { ls -1 "$dir" | grep -E "$SERIE"; echo "$nombre"; } \
+    | sort -u | orden_de_retencion | head -n "$guardar" | grep -qxF "$nombre"; then
   echo "ERROR: '$nombre' es más viejo que los $guardar que se guardan" >&2; exit 5
 fi
 # Temporales de subidas que murieron sin limpiar (SIGKILL, apagón). Una subida viva dura
@@ -76,13 +105,23 @@ head -c "$((MAX + 1))" > "$tmp"
 if [ "$(wc -c < "$tmp" | tr -d ' ')" -gt "$MAX" ]; then
   echo "ERROR: el archivo pasa de $MAX bytes" >&2; exit 4
 fi
-gzip -t "$tmp" 2>/dev/null || { echo "ERROR: archivo corrupto o incompleto" >&2; exit 3; }
+# Un .tar.gz truncado lo caza el CRC de gzip. Un .tar no trae CRC: `tar -tf` caza el corte
+# a media entrada, pero un corte justo en el borde de un bloque le parece un archivo
+# válido al que solo le falta la marca de fin (medido: 2048 de 2560 bytes pasan). Por eso
+# además se exige el fin de archivo de POSIX, dos bloques de 512 bytes en cero, que
+# cualquier corte se lleva (el tarfile de Python rellena a 10240, así que sobra cola).
+case "$nombre" in
+  *.tar.gz) gzip -t "$tmp" 2>/dev/null ;;
+  *.tar) tar -tf "$tmp" >/dev/null 2>&1 &&
+    [ "$(tail -c 1024 "$tmp" | tr -d '\000' | wc -c | tr -d ' ')" -eq 0 ] ;;
+esac || { echo "ERROR: archivo corrupto o incompleto" >&2; exit 3; }
 mv -f "$tmp" "$dir/$nombre"
 # Antes de podar: un archivo viejo recién subido puede ser el que la poda quite.
 suma="$(sha256sum "$dir/$nombre" | cut -d" " -f1)"
 
-# El nombre lleva la fecha, así que el orden por nombre es el orden por día.
-ls -1 "$dir" | grep -E "^$prefijo-[0-9]{8}\.tar\.gz\$" | sort -r | tail -n +"$((guardar + 1))" | while IFS= read -r viejo; do
+# El nombre lleva la fecha, así que el orden es el orden por día, con el .tar del día
+# antes que su .tar.gz: lo que sobra del tope es lo que se poda.
+ls -1 "$dir" | grep -E "$SERIE" | orden_de_retencion | tail -n +"$((guardar + 1))" | while IFS= read -r viejo; do
   rm -f "$dir/$viejo"
 done
 echo "$suma"
