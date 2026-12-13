@@ -102,6 +102,12 @@ TMP="$(mktemp -d "$RC_DIR/.tmp.XXXXXX")"
 INICIO="$(date +%s)"
 log "inicio $RC_FECHA"
 
+# 0. La basura que se acumula sola (limpieza-mini.sh), antes de copiar nada. Nunca frena el respaldo.
+RC_LIMPIEZA="${RC_LIMPIEZA:-$(dirname "$0")/limpieza-mini.sh}"
+if [ -x "$RC_LIMPIEZA" ]; then
+  "$RC_LIMPIEZA" || log "la limpieza falló; sigo con el respaldo"
+fi
+
 for archivo in "$RC_RAICES" "$RC_EXCLUYE"; do
   [ -r "$archivo" ] || { falla "falta $archivo"; log "terminado con fallas"; exit 1; }
 done

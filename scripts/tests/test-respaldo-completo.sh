@@ -168,13 +168,13 @@ correr() { # variables extra como argumentos de env
   rm -f "$SB/rsync-n"
   env HOME="$H" PATH="$SB/bin:$PATH" RC_DIR="$L" RC_LOG="$SB/log" RC_FECHA="$F" \
     OPENCLAW_BIN="$SB/openclaw" RC_SSH="$SB/ssh" RC_RSYNC="$RSYNC_REAL" RC_SQLITE3="$SQLITE3" \
-    RC_DESTINO="$D" RC_ESPERA=0 RC_LLAVE="$H/.ssh/claw_mini_espejo" "$@" /bin/bash "$S"
+    RC_DESTINO="$D" RC_ESPERA=0 RC_LIMPIEZA=/usr/bin/true RC_LLAVE="$H/.ssh/claw_mini_espejo" "$@" /bin/bash "$S"
 }
 lanzar() { # como correr, en segundo plano; deja el pid del script en PID
   rm -f "$SB/rsync-n" "$SB/rsync-pid"
   env HOME="$H" PATH="$SB/bin:$PATH" RC_DIR="$L" RC_LOG="$SB/log" RC_FECHA="$F" \
     OPENCLAW_BIN="$SB/openclaw" RC_SSH="$SB/ssh" RC_RSYNC="$SB/rsync-falso" RC_SQLITE3="$SQLITE3" \
-    RC_DESTINO="$D" RC_ESPERA=0 RC_LLAVE="$H/.ssh/claw_mini_espejo" "$@" /bin/bash "$S" &
+    RC_DESTINO="$D" RC_ESPERA=0 RC_LIMPIEZA=/usr/bin/true RC_LLAVE="$H/.ssh/claw_mini_espejo" "$@" /bin/bash "$S" &
   PID=$!
   for _ in $(seq 100); do [ -s "$SB/rsync-pid" ] && return 0; sleep 0.1; done
   fail "la corrida no llegó a la primera transferencia"
