@@ -60,23 +60,18 @@ La corrida a mano manda el aviso de Telegram si encuentra problemas.
 
 Se hace una vez, como root en gonserver, desde una copia de este repo. La cuenta `clawbackup` (home `/var/lib/clawbackup`) ya existe.
 
-**El orden importa, para que la Mini nunca se quede sin respaldo que funcione.** Este `recibe-respaldo` ya no tiene la familia `openclaw`, así que en cuanto se instala, el camino viejo de la Mini (el tarball) deja de ser aceptado. Si se instala antes de que el espejo funcione y esa noche corre el respaldo, la Mini no respalda por ninguno de los dos caminos. Así que:
-
-1. Primero lo que sólo agrega: la carpeta del espejo y la llave (pasos 1 y 2 de aquí abajo). Nada de lo que ya funcionaba se toca.
-2. Después la Mini: «Instalar el respaldo en la Mini» y una corrida a mano que termine `sin fallas`. A partir de ahí el espejo es el respaldo bueno, y el tarball viejo sigue de red por si acaso.
-3. Recién entonces este `recibe-respaldo` y el `vigila-respaldos` nuevos, y al final se saca de `~clawbackup/.ssh/authorized_keys` la línea de la Mini con `command="/usr/local/bin/recibe-respaldo openclaw"`, que ya no puede hacer nada. Deja una copia del archivo antes de editarlo.
+**El orden de los pasos importa y por eso están en este orden**, para que la Mini nunca se quede sin respaldo que funcione. Este `recibe-respaldo` ya no tiene la familia `openclaw`, así que en cuanto se instala, el camino viejo de la Mini (el tarball) deja de ser aceptado; y el `vigila-respaldos` nuevo busca el sello `openclaw-mini/LISTO`, que todavía no existe. Si los dos se instalaran antes de que el espejo funcione y esa noche corriera el respaldo, la Mini no respaldaría por ninguno de los dos caminos. Por eso los pasos 1 a 4 **sólo agregan** (carpetas, llave, `known_hosts`, una sonda) y la instalación de los dos scripts es el paso 5, después de una corrida del espejo que termine `sin fallas`.
 
 Así se hizo el 2026-12-13, y los tarballs viejos de `/mnt/data/backups/openclaw` se quedaron donde estaban hasta comprobar dos corridas buenas del espejo.
 
-1. Copia los dos scripts y crea la carpeta del espejo:
+1. Crea las carpetas. Esto no toca nada de lo que ya funciona:
 
    ```sh
-   scp scripts/gonserver/recibe-respaldo scripts/gonserver/vigila-respaldos gonserver:/tmp/
-   ssh gonserver 'install -m 755 -o root -g root /tmp/recibe-respaldo /tmp/vigila-respaldos /usr/local/bin/ &&
-     install -d -o clawbackup -g clawbackup -m 700 /mnt/data/backups/openclaw-mini /mnt/data/backups/hermes /mnt/data/backups/openbot'
+   ssh gonserver 'install -d -o clawbackup -g clawbackup -m 700 \
+     /mnt/data/backups/openclaw-mini /mnt/data/backups/hermes /mnt/data/backups/openbot'
    ```
 
-2. En `/var/lib/clawbackup/.ssh/authorized_keys` deja estas tres líneas. La primera es la llave propia del espejo de la Mini (`~/.ssh/claw_mini_espejo.pub`), y su `command=` no es el receptor sino `rrsync` restringido a la carpeta del espejo. La segunda es la de Hermes. La tercera es la de la MacBook (`~/.ssh/openbot_goncloud.pub`):
+2. En `/var/lib/clawbackup/.ssh/authorized_keys` deja estas tres líneas. La primera es la llave propia del espejo de la Mini (`~/.ssh/claw_mini_espejo.pub`), y su `command=` no es el receptor sino `rrsync` restringido a la carpeta del espejo. Esa llave se genera en la Mini, así que haz antes el primer bloque de «Instalar el respaldo en la Mini», que es sólo el `ssh-keygen`, y trae aquí su `.pub`. Deja una copia del archivo antes de editarlo. La segunda es la de Hermes. La tercera es la de la MacBook (`~/.ssh/openbot_goncloud.pub`):
 
    ```text
    restrict,from="100.73.187.5,10.13.13.6",command="/usr/bin/rrsync /mnt/data/backups/openclaw-mini" ssh-ed25519 <clave de claw_mini_espejo.pub> claw-espejo@OPENCLAW-goncloud
@@ -90,15 +85,7 @@ Así se hizo el 2026-12-13, y los tarballs viejos de `/mnt/data/backups/openclaw
 
    Al actualizar rsync en gonserver, comprueba que su `rrsync` siga aceptando `--dirs`: openrsync se lo manda en cada transferencia, y de las versiones publicadas solo 3.2.8 lo trae en su tabla `long_opts` (3.2.7, 3.3.0 y 3.4.1 no). Sin él, cada empujón muere con `invalid rsync-command syntax or options`. Se revisa con `grep "'dirs'" /usr/bin/rrsync`.
 
-3. Programa el vigía en el cron de root:
-
-   ```sh
-   ssh gonserver "printf '0 9 * * * root /usr/local/bin/vigila-respaldos >> /var/log/vigila-respaldos.log 2>&1\n' > /etc/cron.d/vigila-respaldos"
-   ```
-
-   El vigía lee el token y el chat del bot de `/mnt/data/appdata/orbit/secrets/accounting.env` y nunca los imprime.
-
-4. Deja en `~/.ssh/known_hosts` de la Mini la llave de gonserver para sus dos direcciones, `10.13.13.1` y `100.127.167.103`. El script usa `StrictHostKeyChecking=yes`, así que con una dirección que no está en `known_hosts` la transferencia falla. Primero lee la huella verdadera en gonserver, desde la MacBook:
+3. Deja en `~/.ssh/known_hosts` de la Mini la llave de gonserver para sus dos direcciones, `10.13.13.1` y `100.127.167.103`. El script usa `StrictHostKeyChecking=yes`, así que con una dirección que no está en `known_hosts` la transferencia falla. Primero lee la huella verdadera en gonserver, desde la MacBook:
 
    ```sh
    ssh gonserver 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'
@@ -121,7 +108,7 @@ Así se hizo el 2026-12-13, y los tarballs viejos de `/mnt/data/backups/openclaw
 
    Cada una tiene que mostrar al menos una huella. Si una muestra una línea `ED25519`, su huella tiene que ser la de gonserver.
 
-5. Comprueba la llave del espejo desde la Mini. Los destinos van relativos al directorio al que `rrsync` está restringido, nunca absolutos: a una ruta que empieza con `/`, `rrsync` le antepone el suyo, así que una ruta absoluta acabaría duplicada dentro del espejo.
+4. Comprueba la llave del espejo desde la Mini. Los destinos van relativos al directorio al que `rrsync` está restringido, nunca absolutos: a una ruta que empieza con `/`, `rrsync` le antepone el suyo, así que una ruta absoluta acabaría duplicada dentro del espejo.
 
    ```sh
    cd "$(mktemp -d)" && echo prueba > p
@@ -136,9 +123,23 @@ Así se hizo el 2026-12-13, y los tarballs viejos de `/mnt/data/backups/openclaw
    ssh gonserver 'rm -f /mnt/data/backups/openclaw-mini/prueba-espejo.txt'
    ```
 
+5. **Sólo después de que el espejo haya corrido bien.** Haz «Instalar el respaldo en la Mini» y no sigas hasta que una corrida a mano termine `sin fallas` y el sello `openclaw-mini/LISTO` exista. Recién entonces instala los dos scripts, programa el vigía y retira la llave vieja, que es lo que apaga el camino del tarball:
+
+   ```sh
+   scp scripts/gonserver/recibe-respaldo scripts/gonserver/vigila-respaldos gonserver:/tmp/
+   ssh gonserver 'install -m 755 -o root -g root /tmp/recibe-respaldo /tmp/vigila-respaldos /usr/local/bin/ &&
+     rm -f /tmp/recibe-respaldo /tmp/vigila-respaldos'
+   ssh gonserver "printf '0 9 * * * root /usr/local/bin/vigila-respaldos >> /var/log/vigila-respaldos.log 2>&1\n' > /etc/cron.d/vigila-respaldos"
+   ssh gonserver '/usr/local/bin/vigila-respaldos; echo "vigia rc=$?"'
+   ```
+
+   El vigía tiene que salir 0 y no decir nada: con el sello fresco no hay nada que avisar. Lee el token y el chat del bot de `/mnt/data/appdata/orbit/secrets/accounting.env` y nunca los imprime.
+
+   Al final saca de `/var/lib/clawbackup/.ssh/authorized_keys` la línea de la Mini con `command="/usr/local/bin/recibe-respaldo openclaw"`: la familia `openclaw` salió del receptor, así que esa llave ya no puede hacer nada. Deja una copia del archivo antes de editarlo y comprueba que las líneas de Hermes y de la MacBook quedan idénticas.
+
 ## Instalar el respaldo en la Mini
 
-Antes haz los pasos 4 y 5 de la sección anterior. Sin la llave de `10.13.13.1` en `known_hosts`, la primera corrida falla.
+Antes haz los pasos 3 y 4 de la sección anterior. Sin la llave de `10.13.13.1` en `known_hosts`, la primera corrida falla. El primer bloque de aquí abajo (el `ssh-keygen`) es el que hay que hacer antes del paso 2.
 
 La llave del espejo es propia de esta tarea y se crea en la Mini, como `gon`. Su pública es la que va en `authorized_keys` de gonserver con el `command=` de `rrsync` del paso 2:
 
