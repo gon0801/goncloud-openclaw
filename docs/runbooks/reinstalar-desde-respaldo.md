@@ -133,7 +133,7 @@ Así se hizo el 2026-12-13, y los tarballs viejos de `/mnt/data/backups/openclaw
    ssh gonserver '/usr/local/bin/vigila-respaldos; echo "vigia rc=$?"'
    ```
 
-   El vigía tiene que salir 0 y no decir nada: con el sello fresco no hay nada que avisar. Lee el token y el chat del bot de `/mnt/data/appdata/orbit/secrets/accounting.env` y nunca los imprime.
+   Lo que hay que mirar es que **no diga nada de `openclaw-mini`**: con el sello fresco, del espejo no hay nada que avisar. Si todo lo demás también está al día sale 0 y calla, pero el vigía mira además Hermes y OpenBot, así que un respaldo atrasado de ésos lo hace salir 1 e imprimir su línea, y eso no tiene que ver con esta instalación: se atiende aparte. Lee el token y el chat del bot de `/mnt/data/appdata/orbit/secrets/accounting.env` y nunca los imprime.
 
    Al final saca de `/var/lib/clawbackup/.ssh/authorized_keys` la línea de la Mini con `command="/usr/local/bin/recibe-respaldo openclaw"`: la familia `openclaw` salió del receptor, así que esa llave ya no puede hacer nada. Deja una copia del archivo antes de editarlo y comprueba que las líneas de Hermes y de la MacBook quedan idénticas.
 
