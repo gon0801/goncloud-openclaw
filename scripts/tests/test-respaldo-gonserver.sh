@@ -11,6 +11,8 @@
 #   3b. Igual si el cliente ya cortó y escribir el error da SIGPIPE.
 #   3c. Los temporales de más de 3 h (subidas muertas) se borran; los recientes se quedan.
 #   4. Retención: 2 más nuevos por la fecha del nombre mezclando .tar y .tar.gz.
+#   4b. De un mismo día sobrevive el .tar y se poda su .tar.gz, que es el caso del cambio
+#       de Hermes: sin desempate `sort -r` se quedaba con el comprimido.
 #   5. El nombre viejo claw-backup en claw/ (8) y openbot-backup en openbot/ (2).
 #   5b. Fecha del nombre: acepta de hoy-60 a hoy (también cruzando mes y año), con las dos
 #       extensiones; fuera de eso sale 2 sin escribir nada.
@@ -24,6 +26,8 @@
 #  10. Un día más viejo que los dos guardados sale 5 y lo guardado no cambia.
 #  11. Vigía: un sello viejo da una línea; el orden de hermes es por la fecha del nombre,
 #      no por la del archivo, así que un .tar viejo resubido no tapa al .tar.gz del día.
+#  11b. Vigía: con las dos extensiones del mismo día mira el .tar, así que ve el atraso de
+#       verdad y no inventa un encogido comparando el comprimido contra el sin comprimir.
 #
 # Uso: bash scripts/tests/test-respaldo-gonserver.sh
 set -u
@@ -135,8 +139,25 @@ done
   || fail "mezcla: no guardó las 2 entradas más nuevas por fecha: $(ls "$M/hermes" | tr "\n" " ")"
 BASE_PRUEBA="$M" recibir hermes hermes-backup-20261009.tar "$SB/bueno.tar" \
   || fail "mezcla: no aceptó un día más nuevo que los guardados"
-[ "$(ls "$M/hermes" | tr '\n' ' ')" = "hermes-backup-20261008.tar.gz hermes-backup-20261009.tar " ] \
+[ "$(ls "$M/hermes" | tr '\n' ' ')" = "hermes-backup-20261008.tar hermes-backup-20261009.tar " ] \
   || fail "mezcla: el día nuevo no podó al más viejo de la serie: $(ls "$M/hermes" | tr "\n" " ")"
+
+# 4b. De un mismo día sobrevive el .tar, no el .tar.gz: es la copia del formato nuevo y la
+# que de verdad deduplica restic. Es el caso exacto del cambio de Hermes, con el .tar.gz
+# del día anterior todavía en el disco.
+#
+# Sin desempate `sort -r` se quedaba con el comprimido, porque ".tar" es un prefijo de
+# ".tar.gz" y el más largo es el mayor: de los tres nombres de abajo guardaba el .tar del
+# 14 y el .tar.gz del 13, y podaba justo el .tar del 13.
+T2="$SB/transicion"; mkdir -p "$T2/hermes"
+BASE_PRUEBA="$T2" HOY=20261214 recibir hermes hermes-backup-20261213.tar.gz "$SB/bueno.tar.gz" \
+  || fail "transición: no recibió el .tar.gz heredado del 13"
+BASE_PRUEBA="$T2" HOY=20261214 recibir hermes hermes-backup-20261213.tar "$SB/bueno.tar" \
+  || fail "transición: no recibió el .tar del 13"
+BASE_PRUEBA="$T2" HOY=20261214 recibir hermes hermes-backup-20261214.tar "$SB/bueno.tar" \
+  || fail "transición: no recibió el .tar del 14"
+[ "$(ls "$T2/hermes" | tr '\n' ' ')" = "hermes-backup-20261213.tar hermes-backup-20261214.tar " ] \
+  || fail "transición: no sobrevivió el .tar de cada día: $(ls "$T2/hermes" | tr "\n" " ")"
 
 # 5
 for d in 01 02 03 04 05 06 07 08 09; do
@@ -316,4 +337,27 @@ vigilar "$S"; rc=$?
 openclaw-mini: el sello openclaw-mini/LISTO tiene 40 h" ] \
   || fail "el vigía no ordenó hermes por el día del nombre: $(cat "$SB/vout")"
 
-echo "ok: receptor con las dos extensiones de hermes, retención por fecha y sha; vigía callado al día, un aviso sin token y el sello del espejo"
+# 11b. Las dos extensiones del MISMO día, que es como amanece gonserver durante el cambio
+# de Hermes. El .tar es el respaldo que importa y el .tar.gz es la copia heredada, más
+# chica por estar comprimida. El vigía tiene que mirar el .tar.
+#
+# El caso está armado para que el orden se note: el .tar está viejo y el .tar.gz fresco. Si
+# el desempate no estuviera, el vigía tomaría como más reciente al .tar.gz de una hora, se
+# callaría el atraso de verdad y además compararía 1000 bytes contra 3000 y avisaría de un
+# encogido que no existe. Así no depende del orden en que el glob devuelva los dos nombres.
+#
+# El .tar.gz se crea primero a propósito: el glob suele devolver el orden de creación, así
+# que este es el orden adverso, el que un orden por día a secas dejaba pasar.
+D2="$SB/mismo-dia"
+poner "$D2" hermes hermes-backup-20261015.tar.gz 1000 1
+poner "$D2" hermes hermes-backup-20261015.tar 3000 40
+poner "$D2" openbot openbot-backup-20261015.tar.gz 800 1
+poner "$D2" openclaw-mini LISTO 50 1
+antes="$(envios)"
+vigilar "$D2"; rc=$?
+[ "$rc" -eq 1 ] || fail "con el .tar del día atrasado no salió 1 (rc=$rc): $(cat "$SB/verr")"
+[ "$(cat "$SB/vout")" = "hermes-backup: el más reciente (hermes-backup-20261015.tar) tiene 40 h" ] \
+  || fail "el vigía no prefirió el .tar del mismo día, o inventó un encogido: $(cat "$SB/vout")"
+[ "$(envios)" -eq $((antes + 1)) ] || fail "el .tar atrasado no avisó"
+
+echo "ok: receptor con las dos extensiones de hermes, retención por día con el .tar antes que el .tar.gz y sha; vigía callado al día, un aviso sin token y el sello del espejo"

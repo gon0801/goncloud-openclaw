@@ -45,13 +45,22 @@ FECHA_EN_NOMBRE = re.compile(r"-(\d{8})\.tar(?:\.gz)?$")
 
 
 def por_dia(carpeta: Path, prefijo: str) -> list[Path]:
+    """Del día más nuevo al más viejo y, dentro de un día, el .tar antes que el .tar.gz.
+
+    El mismo orden que la poda del receptor, y por la misma razón: mientras conviven las
+    dos extensiones de un día, el orden entre ellas decide qué compara la regla del "pesa
+    menos de la mitad del anterior". Sin desempate lo decidía el orden del glob, y si
+    salía primero el .tar.gz la regla medía el comprimido de hoy contra el .tar sin
+    comprimir del mismo día y avisaba de un encogido que no existe (en gonserver, el
+    2026-12-13: 248 MB de .tar.gz contra 816 MB de .tar del mismo día).
+    """
     hallados = []
     for ruta in carpeta.glob(f"{prefijo}-*"):
         hallada = FECHA_EN_NOMBRE.search(ruta.name)
         if hallada:
-            hallados.append((hallada.group(1), ruta))
-    hallados.sort(key=lambda par: par[0], reverse=True)
-    return [ruta for _, ruta in hallados]
+            hallados.append((hallada.group(1), not ruta.name.endswith(".gz"), ruta))
+    hallados.sort(key=lambda t: (t[0], t[1]), reverse=True)
+    return [ruta for _, _, ruta in hallados]
 
 
 def problemas(base: Path, ahora: float) -> list[str]:
