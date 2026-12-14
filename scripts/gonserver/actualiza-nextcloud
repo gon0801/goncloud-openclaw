@@ -4,8 +4,9 @@
 Corre en el cron de root los domingos. Baja la imagen que fija el compose (`nextcloud:33-apache`:
 arreglos de la 33 y de PHP, nunca otra versión mayor). Si es la misma que corre, no hace nada.
 Si es nueva, saca el respaldo de siempre (`nextcloud_backup.sh`), reinicia Nextcloud con ella y
-espera a que salga de mantenimiento con la base al día. Callado si todo sale bien; si un paso
-falla, avisa por Telegram y deja de seguir.
+espera a que salga de mantenimiento con la base al día. Después borra las imágenes de Docker que
+quedaron sin nombre, que es lo que deja cada actualización (2 GB cada una); si eso falla, solo lo
+anota. Callado si todo sale bien; si un paso falla, avisa por Telegram y deja de seguir.
 
 Salida: 0 al día o actualizado, 1 falló y el aviso salió, 2 falló y el aviso no salió.
 `--prueba-aviso` solo manda un aviso de prueba. El token del bot nunca se imprime.
@@ -114,6 +115,11 @@ def actualiza(nc: Path, docker: str, espera_s: float, paso_s: float) -> str | No
             php = corre(
                 [docker, "exec", CONTENEDOR, "php", "-r", "echo PHP_VERSION;"], "leer PHP"
             ).strip()
+            poda = subprocess.run(
+                [docker, "image", "prune", "-f"], capture_output=True, text=True, check=False
+            )
+            if poda.returncode != 0:
+                print(f"no se pudo borrar la imagen vieja: {poda.stderr.strip()}")
             return f"Nextcloud {ultimo.get('versionstring')} con PHP {php}"
         time.sleep(paso_s)
     if ultimo is None:
