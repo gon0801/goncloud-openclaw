@@ -36,6 +36,7 @@ case "$*" in
   *" up -d app") cp "$FALSO/local" "$FALSO/corriendo"; echo reinicio >> "$FALSO/llamadas" ;;
   "exec -u www-data nextcloud-app php occ status --output=json") cat "$FALSO/estado" ;;
   "exec nextcloud-app php -r echo PHP_VERSION;") printf '8.4.27' ;;
+  "image rm sha256:vieja") [ ! -e "$FALSO/falla-poda" ] || { echo "poda rota" >&2; exit 1; } ;;
   *) echo "docker falso: no sé hacer: $*" >&2; exit 9 ;;
 esac
 D
@@ -81,7 +82,7 @@ echo sha256:vieja > "$F/corriendo"; echo sha256:vieja > "$F/remota"; echo "$OK" 
 correr
 [ "$RC" -eq 0 ] || { cat "$SB/out"; fail "al día no salió 0 (rc=$RC)"; }
 grep -q "al día" "$SB/out" || fail "al día no lo dijo: $(cat "$SB/out")"
-grep -qE "respaldo|reinicio" "$F/llamadas" && fail "al día respaldó o reinició"
+grep -qE "respaldo|reinicio|image rm" "$F/llamadas" && fail "al día respaldó, reinició o borró imágenes"
 [ "$(avisos)" = 0 ] || fail "al día mandó un aviso"
 
 # 2
@@ -92,6 +93,15 @@ orden=$(grep -nE "^(respaldo|reinicio)$" "$F/llamadas" | cut -d: -f2 | tr '\n' '
 [ "$orden" = "respaldo reinicio " ] || fail "el respaldo no fue antes del reinicio: '$orden'"
 grep -q "actualizado: Nextcloud 33.0.11 con PHP 8.4.27" "$SB/out" || fail "no dijo con qué quedó: $(cat "$SB/out")"
 [ "$(avisos)" = 0 ] || fail "la actualización buena mandó un aviso"
+grep -qx "image rm sha256:vieja" "$F/llamadas" || fail "la actualización buena no borró la imagen vieja"
+
+# 2b: si borrar la imagen vieja falla, la actualización igual sale bien y lo anota
+echo sha256:vieja > "$F/corriendo"; touch "$F/falla-poda"
+correr
+[ "$RC" -eq 0 ] || { cat "$SB/out"; fail "una poda fallida tumbó la actualización (rc=$RC)"; }
+grep -q "no se pudo borrar la imagen vieja: poda rota" "$SB/out" || fail "no anotó la poda fallida: $(cat "$SB/out")"
+[ "$(avisos)" = 0 ] || fail "una poda fallida mandó un aviso"
+rm "$F/falla-poda"
 
 # 3
 echo sha256:vieja > "$F/corriendo"; touch "$F/falla-respaldo"
