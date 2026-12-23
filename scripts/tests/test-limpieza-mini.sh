@@ -1,7 +1,8 @@
 #!/bin/bash
 # Limpieza nocturna de la Mini (scripts/mac/limpieza-mini.sh) sobre carpetas de mentira:
 # borra lo viejo, deja lo reciente, lo que un proceso tiene abierto y todo cuando lsof no
-# contesta.
+# contesta. También los temporales de /tmp, DerivedData, instaladores, versiones de Claude
+# Code, los avisos de Godot colgado y disco bajo, y la corrida en seco.
 # Uso: bash scripts/tests/test-limpieza-mini.sh
 set -uo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -10,10 +11,30 @@ SB="$(mktemp -d)"
 trap 'rm -rf "$SB"' EXIT
 fail() { printf 'FALLA: %s\n' "$*"; exit 1; }
 
-H="$SB/home" C="$SB/clones" T="$SB/temp"
+H="$SB/home" C="$SB/clones" T="$SB/temp" X="$SB/tmp"
 VIEJO=202601010000
 armar() {
-  rm -rf "$H" "$C" "$T"
+  rm -rf "$H" "$C" "$T" "$X" "$SB/avisos"
+  mkdir -p "$X/viejo_frames" "$X/tmux-501" "$X/claude-501" "$X/abierto" "$X/vivo/sub" \
+    "$H/Library/Developer/Xcode/DerivedData/ProyViejo" "$H/Library/Developer/Xcode/DerivedData/ProyNuevo" \
+    "$H/Library/Caches/openbot-updater" "$H/.local/bin" \
+    "$H/.local/share/claude/versions/bundles/2.1.9@a/claude.app/Contents/MacOS" "$H/.local/share/claude/versions/bundles/2.1.1@b"
+  touch "$X/viejo_frames/a.png" "$X/tmux-501/default" "$X/claude-501/x" "$X/abierto/f" "$X/vivo/sub/nuevo" \
+    "$X/viejo.png" "$X/nuevo.png" "$H/Library/Developer/Xcode/DerivedData/ProyViejo/a" \
+    "$H/Library/Developer/Xcode/DerivedData/ProyNuevo/a" "$H/Library/Caches/openbot-updater/viejo.zip" \
+    "$H/.local/share/claude/versions/2.1.0" "$H/.local/share/claude/versions/bundles/2.1.9@a/claude.app/Contents/MacOS/claude" \
+    "$H/.local/share/claude/versions/bundles/2.1.1@b/c"
+  ln -s bundles/2.1.9@a/claude.app/Contents/MacOS/claude "$H/.local/share/claude/versions/2.1.9"
+  ln -s "$H/.local/share/claude/versions/2.1.9" "$H/.local/bin/claude"
+  touch -t "$VIEJO" "$X/viejo_frames/a.png" "$X/viejo_frames" "$X/tmux-501/default" "$X/tmux-501" \
+    "$X/claude-501/x" "$X/claude-501" "$X/abierto/f" "$X/abierto" "$X/vivo/sub" "$X/vivo" "$X/viejo.png" \
+    "$H/Library/Developer/Xcode/DerivedData/ProyViejo/a" "$H/Library/Developer/Xcode/DerivedData/ProyViejo" \
+    "$H/Library/Caches/openbot-updater/viejo.zip" "$H/.local/share/claude/versions/2.1.0" \
+    "$H/.local/share/claude/versions/bundles/2.1.9@a/claude.app/Contents/MacOS/claude" \
+    "$H/.local/share/claude/versions/bundles/2.1.9@a/claude.app/Contents/MacOS" \
+    "$H/.local/share/claude/versions/bundles/2.1.9@a/claude.app/Contents" \
+    "$H/.local/share/claude/versions/bundles/2.1.9@a/claude.app" "$H/.local/share/claude/versions/bundles/2.1.9@a" \
+    "$H/.local/share/claude/versions/bundles/2.1.1@b/c" "$H/.local/share/claude/versions/bundles/2.1.1@b"
   mkdir -p "$C/code_sign_clone.Viejo/x" "$C/code_sign_clone.EnUso/x" "$C/code_sign_clone.Cwd" "$H/.openclaw/tmp/vacia-vieja" "$C/code_sign_clone.Nuevo/x" \
     "$T/org.chromium.Chromium.scoped_dir.Viejo" "$T/otra-cosa" \
     "$H/.openclaw/tools/node-v1/lib/openclaw-update-runtime-Viejo/tree" \
@@ -30,10 +51,15 @@ armar() {
     "$H/.openclaw/tools/node-v1/lib/node_modules/openclaw" \
     "$H/.openclaw/tmp/sub/viejo" "$H/.openclaw/workspace/media/outbound/viejo.png"
 }
-printf '#!/bin/sh\nprintf "p1\\nn%s/code_sign_clone.EnUso/x/y\\nn%s/code_sign_clone.Cwd\\n"\n' "$C" "$C" > "$SB/lsof"
+printf '#!/bin/sh\nprintf "p1\\nn%s/code_sign_clone.EnUso/x/y\\nn%s/code_sign_clone.Cwd\\nn%s/abierto/f\\n"\n' "$C" "$C" "$X" > "$SB/lsof"
+printf '#!/bin/sh\necho "111 01-18:54:32 /x/Godot --headless -s prueba.gd"\necho "222 02:10:00 /x/Godot --headless -s otra.gd"\necho "333 09-07:58:04 /x/node gateway"\n' > "$SB/ps"
+printf '#!/bin/sh\nprintf "%%s\\n" "$1" >> %s/avisos\n' "$SB" > "$SB/aviso"
+printf '#!/bin/sh\necho "$*" >> %s/xcrun\n' "$SB" > "$SB/xcrun"
+chmod +x "$SB/ps" "$SB/aviso" "$SB/xcrun"
 printf '#!/bin/sh\nexit 1\n' > "$SB/lsof-mudo"
 chmod +x "$SB/lsof" "$SB/lsof-mudo"
-correr() { LM_HOME="$H" LM_CLONES="$C" LM_TEMP="$T" LM_LSOF="$1" /bin/bash "$S" >"$SB/log" 2>&1; }
+correr() { LM_HOME="$H" LM_CLONES="$C" LM_TEMP="$T" LM_TMP="$X" LM_PS="$SB/ps" LM_XCRUN="$SB/xcrun" \
+  LM_AVISO_CMD="$SB/aviso" LM_LSOF="$1" /bin/bash "$S" >"$SB/log" 2>&1; }
 hay() { [ -e "$1" ] || fail "borró lo que no debía: ${1#"$SB"/}"; }
 nohay() { [ ! -e "$1" ] || fail "dejó basura: ${1#"$SB"/}"; }
 
@@ -54,11 +80,44 @@ hay "$C/code_sign_clone.Cwd"
 nohay "$H/.openclaw/workspace/media/outbound/viejo.png"
 hay "$H/.openclaw/workspace/media/outbound/nuevo.png"
 grep -q 'GB libres' "$SB/log" || fail "no anotó el espacio libre"
+nohay "$X/viejo_frames"
+nohay "$X/viejo.png"
+hay "$X/nuevo.png"
+hay "$X/tmux-501"
+hay "$X/claude-501"
+hay "$X/abierto"
+hay "$X/vivo"
+nohay "$H/Library/Developer/Xcode/DerivedData/ProyViejo"
+hay "$H/Library/Developer/Xcode/DerivedData/ProyNuevo"
+nohay "$H/Library/Caches/openbot-updater/viejo.zip"
+nohay "$H/.local/share/claude/versions/2.1.0"
+nohay "$H/.local/share/claude/versions/bundles/2.1.1@b"
+hay "$H/.local/share/claude/versions/2.1.9"
+hay "$H/.local/share/claude/versions/bundles/2.1.9@a/claude.app/Contents/MacOS/claude"
+grep -q 'simctl delete unavailable' "$SB/xcrun" || fail "no borró los simuladores no disponibles"
+grep -q 'Godot.*111(42h)' "$SB/avisos" || fail "no avisó de la prueba de Godot colgada"
+grep -q '222' "$SB/avisos" && fail "avisó de una prueba de Godot de 2 h"
+
+armar
+LM_MIN_GB=999999 correr "$SB/lsof" || fail "salió con error: $(cat "$SB/log")"
+grep -q 'quedan solo .* GB libres' "$SB/avisos" || fail "no avisó del disco bajo"
+
+armar
+LM_SECO=1 correr "$SB/lsof" || fail "salió con error en seco: $(cat "$SB/log")"
+hay "$C/code_sign_clone.Viejo"
+hay "$X/viejo_frames"
+hay "$H/.openclaw/tmp/sub/viejo"
+hay "$H/Library/Developer/Xcode/DerivedData/ProyViejo"
+hay "$H/.local/share/claude/versions/2.1.0"
+[ -e "$SB/avisos" ] && fail "avisó en seco"
+grep -q "borraría: $X/viejo_frames" "$SB/log" || fail "en seco no anotó lo que borraría"
 
 armar
 correr "$SB/lsof-mudo" || fail "salió con error sin lsof: $(cat "$SB/log")"
 hay "$C/code_sign_clone.Viejo"
 hay "$H/.openclaw/tools/node-v1/lib/openclaw-update-runtime-Viejo"
 nohay "$H/.openclaw/tmp/sub/viejo"
+hay "$X/viejo_frames"
+hay "$H/Library/Developer/Xcode/DerivedData/ProyViejo"
 
 printf 'ok: limpieza-mini\n'
