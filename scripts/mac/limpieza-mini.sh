@@ -32,6 +32,8 @@ LM_MIN_GB="${LM_MIN_GB:-20}"           # avisa si quedan menos GB libres
 LM_GODOT_HORAS="${LM_GODOT_HORAS:-6}"  # avisa de Godot sin pantalla que lleve más
 LM_TELEGRAM="${LM_TELEGRAM:-6470689715}"
 LM_OPENCLAW="${LM_OPENCLAW:-$HOME/.openclaw/bin/openclaw}"
+LM_OSASCRIPT="${LM_OSASCRIPT:-/usr/bin/osascript}"
+LM_TOPE_AVISO="${LM_TOPE_AVISO:-120}"  # segundos para que OpenClaw mande el aviso
 
 log() { printf '[%s] limpieza: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
 libre_gb() { df -k "$LM_HOME" | awk 'NR==2 {printf "%.1f", $4/1048576}'; }
@@ -42,17 +44,31 @@ avisar() {
   log "aviso: $1"
   [ -n "$LM_SECO" ] && return 0
   if [ -n "${LM_AVISO_CMD:-}" ]; then "$LM_AVISO_CMD" "$1"; return 0; fi
-  "$LM_OPENCLAW" message send --channel telegram -t "$LM_TELEGRAM" -m "Mac mini: $1" --json >/dev/null 2>&1 ||
-    /usr/bin/osascript -e "display notification \"$1\" with title \"Limpieza Mac mini\"" >/dev/null 2>&1 || true
+  con_tope_aviso "$LM_OPENCLAW" message send --channel telegram -t "$LM_TELEGRAM" -m "Mac mini: $1" --json ||
+    "$LM_OSASCRIPT" -e "display notification \"$1\" with title \"Limpieza Mac mini\"" >/dev/null 2>&1 || true
+}
+
+# Un gateway colgado no puede trabar la limpieza: pasado el tope se corta y se cae al
+# aviso local.
+con_tope_aviso() {
+  "$@" >/dev/null 2>&1 &
+  local p=$! w rc
+  ( sleep "$LM_TOPE_AVISO"; kill "$p" 2>/dev/null ) &
+  w=$!
+  wait "$p"; rc=$?
+  kill "$w" 2>/dev/null; wait "$w" 2>/dev/null
+  return "$rc"
 }
 
 # Lo que tienen abierto los procesos del usuario. Sin esa lista no se borra ningún
 # directorio: un Chrome abierto usa su copia y sus temporales.
 ABIERTOS="$("$LM_LSOF" -nP -u "$(id -u)" -Fn 2>/dev/null)"
-# Las líneas de comando de todos los procesos. Un servicio que corre desde un venv o una
-# carpeta de /tmp no tiene por qué tener abierto nada adentro (el python del venv es un
-# enlace al del sistema y los .py se leen y se cierran), pero su ruta sí sale aquí.
-COMANDOS="$("$LM_PS" -axo command= 2>/dev/null)"
+# Las líneas de comando de todos los procesos, con su entorno (-E). Un servicio que corre
+# desde un venv o una carpeta de /tmp no tiene por qué tener abierto nada adentro (el
+# python del venv es un enlace al del sistema y los .py se leen y se cierran), pero su
+# ruta sale en el comando o, si llegó por PATH o VIRTUAL_ENV, en el entorno. macOS no
+# muestra el entorno de los binarios del sistema, que no corren desde /tmp.
+COMANDOS="$("$LM_PS" -E -axww -o command= 2>/dev/null)"
 
 # Borra los directorios de primer nivel de $1 que calcen con $2, lleven más de $3 días
 # sin cambios y ningún proceso tenga abiertos.
@@ -83,7 +99,7 @@ entradas_quietas() { # $1 carpeta, $2 patrón, $3 días, $4 protegidos
     log "lsof o ps no contestaron: no toco $1"
     return 0
   fi
-  find "$1" -mindepth 1 -maxdepth 1 -name "$2" -user "$(id -un)" ! -type s ! -type l | while IFS= read -r d; do
+  find "$1" -mindepth 1 -maxdepth 1 -name "$2" -user "$(id -un)" ! -type s ! -type l -print0 | while IFS= read -r -d '' d; do
     n="$(basename "$d")"
     if [ -n "${4:-}" ] && eval "case \"\$n\" in $4) true ;; *) false ;; esac"; then continue; fi
     [ -n "$(find "$d" -mtime -"$3" -print -quit 2>/dev/null)" ] && continue
@@ -91,7 +107,7 @@ entradas_quietas() { # $1 carpeta, $2 patrón, $3 días, $4 protegidos
       *"/$n/"* | *"/$n"$'\n'*) log "en uso, lo dejo: $d"; continue ;;
     esac
     case "$COMANDOS"$'\n' in
-      *"/$n/"* | *"/$n "* | *"/$n"$'\n'*) log "lo usa un proceso, lo dejo: $d"; continue ;;
+      *"/$n/"* | *"/$n "* | *"/$n:"* | *"/$n"$'\n'*) log "lo usa un proceso, lo dejo: $d"; continue ;;
     esac
     borrar "$d"
   done
@@ -103,6 +119,7 @@ archivos_viejos() { # $1 carpeta, $2 días
   [ -d "$1" ] || return 0
   if [ -n "$LM_SECO" ]; then
     find "$1" -mindepth 1 -type f -mtime +"$2" | while IFS= read -r f; do log "borraría: $f"; done
+    find "$1" -mindepth 1 -type d -empty -mtime +"$2" 2>/dev/null | while IFS= read -r f; do log "borraría: $f"; done
     return 0
   fi
   find "$1" -mindepth 1 -type f -mtime +"$2" -delete
