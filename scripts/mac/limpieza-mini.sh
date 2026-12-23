@@ -49,6 +49,10 @@ avisar() {
 # Lo que tienen abierto los procesos del usuario. Sin esa lista no se borra ningún
 # directorio: un Chrome abierto usa su copia y sus temporales.
 ABIERTOS="$("$LM_LSOF" -nP -u "$(id -u)" -Fn 2>/dev/null)"
+# Las líneas de comando de todos los procesos. Un servicio que corre desde un venv o una
+# carpeta de /tmp no tiene por qué tener abierto nada adentro (el python del venv es un
+# enlace al del sistema y los .py se leen y se cierran), pero su ruta sí sale aquí.
+COMANDOS="$("$LM_PS" -axo command= 2>/dev/null)"
 
 # Borra los directorios de primer nivel de $1 que calcen con $2, lleven más de $3 días
 # sin cambios y ningún proceso tenga abiertos.
@@ -75,8 +79,8 @@ directorios_viejos() { # $1 carpeta, $2 patrón, $3 días
 entradas_quietas() { # $1 carpeta, $2 patrón, $3 días, $4 protegidos
   local d n
   [ -d "$1" ] || return 0
-  if [ -z "$ABIERTOS" ]; then
-    log "lsof no contestó: no toco $1"
+  if [ -z "$ABIERTOS" ] || [ -z "$COMANDOS" ]; then
+    log "lsof o ps no contestaron: no toco $1"
     return 0
   fi
   find "$1" -mindepth 1 -maxdepth 1 -name "$2" -user "$(id -un)" ! -type s ! -type l | while IFS= read -r d; do
@@ -85,6 +89,9 @@ entradas_quietas() { # $1 carpeta, $2 patrón, $3 días, $4 protegidos
     [ -n "$(find "$d" -mtime -"$3" -print -quit 2>/dev/null)" ] && continue
     case "$ABIERTOS"$'\n' in
       *"/$n/"* | *"/$n"$'\n'*) log "en uso, lo dejo: $d"; continue ;;
+    esac
+    case "$COMANDOS"$'\n' in
+      *"/$n/"* | *"/$n "* | *"/$n"$'\n'*) log "lo usa un proceso, lo dejo: $d"; continue ;;
     esac
     borrar "$d"
   done
