@@ -48,16 +48,11 @@ avisar() {
     "$LM_OSASCRIPT" -e "display notification \"$1\" with title \"Limpieza Mac mini\"" >/dev/null 2>&1 || true
 }
 
-# Un gateway colgado no puede trabar la limpieza: pasado el tope se corta y se cae al
-# aviso local.
+# Un gateway colgado no puede trabar la limpieza: pasado el tope, SIGALRM corta el
+# proceso (el mismo tope de respaldo-comun.sh, que no deja temporizadores huérfanos ni
+# depende de que el programa atienda SIGTERM) y se cae al aviso local.
 con_tope_aviso() {
-  "$@" >/dev/null 2>&1 &
-  local p=$! w rc
-  ( sleep "$LM_TOPE_AVISO"; kill "$p" 2>/dev/null ) &
-  w=$!
-  wait "$p"; rc=$?
-  kill "$w" 2>/dev/null; wait "$w" 2>/dev/null
-  return "$rc"
+  /usr/bin/perl -e 'alarm shift; exec @ARGV or exit 127' "$LM_TOPE_AVISO" "$@" >/dev/null 2>&1
 }
 
 # Lo que tienen abierto los procesos del usuario. Sin esa lista no se borra ningún
@@ -79,7 +74,7 @@ directorios_viejos() { # $1 carpeta, $2 patrón, $3 días
     log "lsof no contestó: no toco $1"
     return 0
   fi
-  find "$1" -mindepth 1 -maxdepth 1 -type d -name "$2" -mtime +"$3" | while IFS= read -r d; do
+  find "$1" -mindepth 1 -maxdepth 1 -type d -name "$2" -mtime +"$3" -print0 | while IFS= read -r -d '' d; do
     case "$ABIERTOS"$'\n' in
       *"/$(basename "$d")/"* | *"/$(basename "$d")"$'\n'*) log "en uso, lo dejo: $d"; continue ;;
     esac

@@ -112,10 +112,10 @@ armar
 LM_MIN_GB=999999 correr "$SB/lsof" || fail "salió con error: $(cat "$SB/log")"
 grep -q 'quedan solo .* GB libres' "$SB/avisos" || fail "no avisó del disco bajo"
 
-# El aviso real va por openclaw con el chat de David; si openclaw se cuelga, se corta al
-# tope y cae al aviso local.
+# El aviso real va por openclaw con el chat de David; si openclaw se cuelga (aunque ignore
+# SIGTERM y tenga un hijo), se corta al tope y cae al aviso local.
 printf '#!/bin/sh\nprintf "%%s|" "$@" >> %s/openclaw.args; echo >> %s/openclaw.args\n' "$SB" "$SB" > "$SB/openclaw"
-printf '#!/bin/sh\nsleep 30\n' > "$SB/openclaw-colgado"
+printf '#!/bin/sh\ntrap "" TERM\nsleep 30 &\nwait\nsleep 30\n' > "$SB/openclaw-colgado"
 printf '#!/bin/sh\necho "$*" >> %s/osascript.log\n' "$SB" > "$SB/osascript"
 chmod +x "$SB/openclaw" "$SB/openclaw-colgado" "$SB/osascript"
 armar
