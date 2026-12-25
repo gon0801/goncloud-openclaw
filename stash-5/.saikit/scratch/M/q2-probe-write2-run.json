@@ -1,0 +1,50 @@
+{
+  "ok": true,
+  "enqueued": true,
+  "runId": "manual:64c17dcc-4e22-4bd8-86d5-836be749967c:1789871377376:3",
+  "processInstanceId": "a708cc27-1586-4856-8426-5e4d3120482f",
+  "completed": true,
+  "status": "ok",
+  "completionStatus": "failed",
+  "run": {
+    "ts": 1789871377657,
+    "jobId": "64c17dcc-4e22-4bd8-86d5-836be749967c",
+    "action": "finished",
+    "status": "ok",
+    "completionStatus": "failed",
+    "summary": "stdout:\n1\n\nstderr:\n/etc/profile: line 113: which: command not found\n/etc/profile.d/lang.sh: line 19: /usr/bin/locale: No such file or directory",
+    "runId": "manual:64c17dcc-4e22-4bd8-86d5-836be749967c:1789871377376:3",
+    "diagnostics": {
+      "summary": "stdout:\n1\n\nstderr:\n/etc/profile: line 113: which: command not found\n/etc/profile.d/lang.sh: line 19: /usr/bin/locale: No such file or directory",
+      "entries": [
+        {
+          "ts": 1789871377652,
+          "source": "exec",
+          "severity": "info",
+          "message": "command ok: \"sh\" \"-lc\" \"mkdir -p '/c/Users/ehven/.openclaw-state/vigia-sync-prueba' && { tail -400 '/c/Users/ehven/.openclaw/logs/sync-repos.log' 2>/dev/null || true; printf '%s\\n' '2026-09-19 09:10:00 .openclaw SKILLS verifier 10 archivo(s): cron-payload-verify/SKILL.md,egress-suppression-verify/SKILL.md,lane-claim-verify/SKILL.md,lane-claim-verify/history-rewrite.md,regression-triage/SKILL.md,regression-triage/full-battery.md,test-discrimination-verify/SKILL.md,test-discrimination-verify/fixtures.md,test-discrimination-verify/live-leak-probe.md,test-discrimination-verify/rules.md'; } > '/c/Users/ehven/.openclaw-state/vigia-sync-prueba/sync-repos.log' && (grep -c ' SKILLS ' '/c/Users/ehven/.openclaw-state/vigia-sync-prueba/sync-repos.log' || true)\"",
+          "exitCode": 0
+        }
+      ]
+    },
+    "runAtMs": 1789871377406,
+    "durationMs": 251,
+    "nextRunAtMs": 1789871436669,
+    "delivered": false,
+    "deliveryStatus": "not-delivered",
+    "deliveryError": "Refusing implicit isolated cron delivery: the target would be inherited from the shared agent-main session bucket's last recipient, which is ambiguous across conversations and can deliver to the wrong room (and replay there after a restart). Set delivery.channel and delivery.to explicitly, or run the cron from a session that carries its own delivery context.",
+    "delivery": {
+      "intended": {
+        "channel": "last",
+        "source": "explicit"
+      },
+      "resolved": {
+        "channel": "last",
+        "source": "explicit",
+        "ok": false,
+        "error": "Refusing implicit isolated cron delivery: the target would be inherited from the shared agent-main session bucket's last recipient, which is ambiguous across conversations and can deliver to the wrong room (and replay there after a restart). Set delivery.channel and delivery.to explicitly, or run the cron from a session that carries its own delivery context."
+      },
+      "delivered": false
+    },
+    "jobName": "vigia-q2-probe-write2"
+  }
+}

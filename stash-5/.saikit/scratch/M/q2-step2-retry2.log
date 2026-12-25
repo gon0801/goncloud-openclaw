@@ -1,0 +1,41 @@
+msg local OK, len 8157 lines 47
+== --test (seco): no se edita el vigia vivo
+seco OK: pre+post en backup/ agentId=main toolsAllow=['exec', 'message', 'automations'] enabled=True
+== recorrido D1/D2 (lo que Q2 ejecuta con VIGIA_SYNC_EJECUTAR=1 docs/cron-messages/APLICAR_VIGIA_SYNC.sh --test)
+LOG_PRUEBA=C:\Users\ehven\.openclaw-state\vigia-sync-prueba\sync-repos.log
+ANTES de D1: el script ESCRIBE el log (cola sync + SKILLS_LINE) via cron --command en el gateway
+D1 name=vigia-sync-prueba-D1  tools=exec  mensaje=v2 con LOG=prueba
+    expect: assert-d1 → nombra verifier + archivos; Telegram imposible (--tools exec)
+ANTES de D2: el script REESCRIBE el log (cola SIN lineas SKILLS)
+D2 name=vigia-sync-prueba-D2  tools=exec  mismo mensaje
+    expect: assert-d2 → callado en D
+ambos: --at 30m --session isolated --no-deliver --keep-after-run
+        cron run --wait --wait-timeout 10m → assert → cron rm verificado con cron list
+        evidencia: .saikit/scratch/M/vigia-sync-prueba-D*.20260920T023352Z-29201.runs.json
+== PRUEBA D1/D2 02:33:53Z  (VIGIA_SYNC_EJECUTAR=1)
+-- escribir_log_prueba (D1) con_skills=1
+-- fixture escrito (D1) id_writer=459cd233-fcff-4d21-80fc-abaaf522dd1a
+== add vigia-sync-prueba-D1
+-- vigia-sync-prueba-D1 id=42ee6ef5-4551-40e2-81ed-b8b6b6233aec
+-- run --wait (max 10m)
+PRUEBA D1 status: ok succeeded dur: 74 s
+PRUEBA D1 summary: VIGIA SYNC prueba D1 - lectura solo-exec (sin Telegram por allow-list):
+- Ultimo ciclo: 2026-09-19 21:10:46 NY = 2026-09-19 19:10:46 CDMX (ref mismo instante: NY 2026-09-19 22:34:04 / CDMX 2026-09-19 20:34:04). Hace ~1.4 h (<3h), sin FALLO ni CONFLICTO => CASO A OK.
+- SKILLS en cola tail-400: 1 linea, scratch vacio (null, rev 0), posterior => CASO D pendiente:
+  2026-09-19 09:10:00 .openclaw SKILLS verifier 10 archivo(s): cron-payload-verify/SKILL.md, egress-suppression-verify/SKILL.md, lane-claim-verify/SKILL.md, lane-claim-verify/history-rewrite.md, regression-triage/SKILL.md, regression-triage/full-battery.md, test-discrimination-verify/SKILL.md, test-discrimination-verify/fixtures.md, te
+ASSERT_OK: assert-d1
+ASSERT_OK: assert-rm
+rm 42ee6ef5-4551-40e2-81ed-b8b6b6233aec OK (list=absent)
+-- escribir_log_prueba (D2) con_skills=0
+-- fixture escrito (D2) id_writer=66169fe1-6c86-4581-8625-7a459f89a330
+== add vigia-sync-prueba-D2
+-- vigia-sync-prueba-D2 id=2f5b83bc-1eb8-45e6-b823-68080d89c42e
+-- run --wait (max 10m)
+PRUEBA D2 status: ok succeeded dur: 44 s
+PRUEBA D2 summary: VIGIA SYNC OK ciclo=2026-09-19 19:10:46 CDMX
+ASSERT_OK: assert-d2
+ASSERT_OK: assert-rm
+rm 2f5b83bc-1eb8-45e6-b823-68080d89c42e OK (list=absent)
+PRUEBA D1/D2 terminada VERDE. Evidencia en .saikit/scratch/M/vigia-sync-prueba-D*.20260920T023352Z-29201.runs.json
+FIN seco. Artefactos: backup/2d763be5-6390-4ccf-a3a4-621c91c41e94.20260920T023352Z-29201.pre.json backup/2d763be5-6390-4ccf-a3a4-621c91c41e94.20260920T023352Z-29201.post.json
+EXIT:0

@@ -1,0 +1,18 @@
+msg local OK, len 8157 lines 47
+== --test (seco): no se edita el vigia vivo
+seco OK: pre+post en backup/ agentId=main toolsAllow=['exec', 'message', 'automations'] enabled=True
+== recorrido D1/D2 (lo que Q2 ejecuta con VIGIA_SYNC_EJECUTAR=1 docs/cron-messages/APLICAR_VIGIA_SYNC.sh --test)
+LOG_PRUEBA=C:\Users\ehven\.openclaw-state\vigia-sync-prueba\sync-repos.log
+ANTES de D1: el script ESCRIBE el log (cola sync + SKILLS_LINE) via cron --command en el gateway
+D1 name=vigia-sync-prueba-D1  tools=exec  mensaje=v2 con LOG=prueba
+    expect: assert-d1 → nombra verifier + archivos; Telegram imposible (--tools exec)
+ANTES de D2: el script REESCRIBE el log (cola SIN lineas SKILLS)
+D2 name=vigia-sync-prueba-D2  tools=exec  mismo mensaje
+    expect: assert-d2 → callado en D
+ambos: --at 30m --session isolated --no-deliver --keep-after-run
+        cron run --wait --wait-timeout 10m → assert → cron rm verificado con cron list
+        evidencia: .saikit/scratch/M/vigia-sync-prueba-D*.20260920T022742Z-82346.runs.json
+== PRUEBA D1/D2 02:27:44Z  (VIGIA_SYNC_EJECUTAR=1)
+-- escribir_log_prueba (D1) con_skills=1
+ABORTO: write-job ce64938e-122f-4444-80d9-31e367df5a31 no corrio
+EXIT:0

@@ -1,0 +1,43 @@
+{
+  "ok": true,
+  "enqueued": true,
+  "runId": "manual:2f5b83bc-1eb8-45e6-b823-68080d89c42e:1789871733760:11",
+  "processInstanceId": "a708cc27-1586-4856-8426-5e4d3120482f",
+  "completed": true,
+  "status": "ok",
+  "completionStatus": "succeeded",
+  "run": {
+    "ts": 1789871777996,
+    "jobId": "2f5b83bc-1eb8-45e6-b823-68080d89c42e",
+    "action": "finished",
+    "status": "ok",
+    "completionStatus": "succeeded",
+    "summary": "VIGIA SYNC OK ciclo=2026-09-19 19:10:46 CDMX",
+    "runId": "manual:2f5b83bc-1eb8-45e6-b823-68080d89c42e:1789871733760:11",
+    "runAtMs": 1789871733790,
+    "durationMs": 44206,
+    "nextRunAtMs": 1789873533674,
+    "model": "muse-spark-1.3-contributor",
+    "provider": "opencode-go-resp",
+    "usage": {
+      "input_tokens": 16737,
+      "output_tokens": 1575,
+      "total_tokens": 84556,
+      "cache_read_tokens": 66244
+    },
+    "delivered": false,
+    "deliveryStatus": "not-requested",
+    "delivery": {
+      "intended": {
+        "channel": "last",
+        "to": null,
+        "source": "last"
+      },
+      "fallbackUsed": false,
+      "delivered": false
+    },
+    "sessionId": "1651aa04-33c9-4b0f-9a2e-19ac01f332a2",
+    "sessionKey": "agent:main:cron:2f5b83bc-1eb8-45e6-b823-68080d89c42e:run:1651aa04-33c9-4b0f-9a2e-19ac01f332a2",
+    "jobName": "vigia-sync-prueba-D2"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "ok": true,
+  "enqueued": true,
+  "runId": "manual:42ee6ef5-4551-40e2-81ed-b8b6b6233aec:1789871638831:9",
+  "processInstanceId": "a708cc27-1586-4856-8426-5e4d3120482f",
+  "completed": true,
+  "status": "ok",
+  "completionStatus": "succeeded",
+  "run": {
+    "ts": 1789871713044,
+    "jobId": "42ee6ef5-4551-40e2-81ed-b8b6b6233aec",
+    "action": "finished",
+    "status": "ok",
+    "completionStatus": "succeeded",
+    "summary": "VIGIA SYNC prueba D1 - lectura solo-exec (sin Telegram por allow-list):\n- Ultimo ciclo: 2026-09-19 21:10:46 NY = 2026-09-19 19:10:46 CDMX (ref mismo instante: NY 2026-09-19 22:34:04 / CDMX 2026-09-19 20:34:04). Hace ~1.4 h (<3h), sin FALLO ni CONFLICTO => CASO A OK.\n- SKILLS en cola tail-400: 1 linea, scratch vacio (null, rev 0), posterior => CASO D pendiente:\n  2026-09-19 09:10:00 .openclaw SKILLS verifier 10 archivo(s): cron-payload-verify/SKILL.md, egress-suppression-verify/SKILL.md, lane-claim-verify/SKILL.md, lane-claim-verify/history-rewrite.md, regression-triage/SKILL.md, regression-triage/full-battery.md, test-discrimination-verify/SKILL.md, test-discrimination-verify/fixtures.md, test-discrimination-verify/live-leak-probe.md, test-discrimination-verify/rules.md\n- Summary check verifier (runAtIso 2026-09-19T08:59:26.560-04:00, job a9355b73): cae entre ciclo anterior (07:11:10) y ciclo 09:11:16 que escribio la linea SKILLS (09:10:00) => en ventana. Summary verdict \"coleccion revisada y editada. 5 skills, ninguna retirada, 4 archivos nuevos de apoyo\" habla de esos archivos => aplica (no \"el cambio no vino de la revision semanal\").\n- CDMX 20:34 fuera de silencio 23:00-08:00 => corresponderia avisar D, pero toolsAllow=[exec] lo hace fisicamente imposible (cero llamadas message intentadas). Scratch NO actualizado (sin aviso real no se escribe marcador).\nVIGIA SYNC OK ciclo=2026-09-19 19:10:46 CDMX\nVIGIA SYNC SKILLS agentes=verifier n=1",
+    "runId": "manual:42ee6ef5-4551-40e2-81ed-b8b6b6233aec:1789871638831:9",
+    "runAtMs": 1789871638858,
+    "durationMs": 74186,
+    "nextRunAtMs": 1789873438948,
+    "model": "muse-spark-1.3-contributor",
+    "provider": "opencode-go-resp",
+    "usage": {
+      "input_tokens": 72457,
+      "output_tokens": 3578,
+      "total_tokens": 210217,
+      "cache_read_tokens": 134182
+    },
+    "delivered": false,
+    "deliveryStatus": "not-requested",
+    "delivery": {
+      "intended": {
+        "channel": "last",
+        "to": null,
+        "source": "last"
+      },
+      "fallbackUsed": false,
+      "delivered": false
+    },
+    "sessionId": "abcac4ef-fe3b-46fb-b236-00a5cf434156",
+    "sessionKey": "agent:main:cron:42ee6ef5-4551-40e2-81ed-b8b6b6233aec:run:abcac4ef-fe3b-46fb-b236-00a5cf434156",
+    "jobName": "vigia-sync-prueba-D1"
+  }
+}

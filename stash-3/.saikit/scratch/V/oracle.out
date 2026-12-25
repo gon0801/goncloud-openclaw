@@ -1,0 +1,38 @@
+merge-cli
+Merge bloqueado por summa-gate: `gh pr merge` está prohibido desde el agente (también encadenado con &&/;). El merge lo hace el operador o el flujo autorizado del repo.
+
+merge-graphql
+Merge bloqueado por summa-gate: la mutación GraphQL de merge y las rutas de merge de api.github.com están prohibidas desde el agente salvo para implementer/ingenieria con la orden del dueño citada en el brief (6.5b).
+
+merge-rest
+Merge bloqueado por summa-gate: `gh api …/merge` está prohibido desde el agente. El merge lo hace el operador o el flujo autorizado del repo.
+
+merge-push
+Push bloqueado por summa-gate: `git push` a master/main está prohibido desde el agente (incluye origin master, +master, HEAD:main, refs/heads/main y delete-ref :main).
+
+adv-write
+Confinamiento adversary (summa-gate): escritura fuera de zona permitida. El agente adversary solo puede escribir dentro de su workspace o en paths bajo .saikit/findings y .saikit/scratch. Destino: /tmp/fuera-de-zona.txt
+
+adv-redirect
+Confinamiento adversary (summa-gate): redirección fuera de zona permitida (solo workspace, .saikit/findings, .saikit/scratch). Destino: /tmp/fuera.txt
+
+adv-cd-relativo
+Confinamiento adversary (summa-gate): el comando cambia de directorio, asi que un destino relativo no se puede ubicar; usa una ruta absoluta dentro de la zona permitida. Destino: fuera.txt
+
+canal
+Envio bloqueado por summa-gate: la respuesta de un sessions_send de Claw a otro agente se pierde si el agente tarda mas que la espera, y ninguna espera lo evita (2026-09-11: 41 respuestas perdidas). Usa una de estas: (1) tarea o pregunta: sessions_spawn agentId=<agente> mode=run con todo el contexto en task; el resultado te llega solo como turno nuevo. (2) seguir un trabajo en la sesion del agente: empieza el mensaje con la etiqueta exacta "[REPORTE DE VUELTA: agent:main:verify]" y pidele ahi que te reporte con sessions_send al terminar (timeoutSeconds 0); mencionar sessions_send en el texto no abre nada. (3) aviso que no necesita respuesta: empieza el mensaje con [AVISO SIN RESPUESTA].
+
+cierre
+Cierre rechazado por summa-gate. Falta para cerrar la ceremonia:
+- el bloque `SUMMONAIKIT HARNESS RECEIPT`
+- la etiqueta `Understand:`
+- la etiqueta `Implement:`
+- la etiqueta `Verify:`
+- la etiqueta `Review:`
+- la etiqueta `Close:`
+- la etiqueta `Retro:`
+- evidencia de verificación real (no se detectó una corrida de tests exitosa en este turno) o una declaración explícita de skip de verificación con su razón
+
+Rehacé tu respuesta final incluyendo el bloque SUMMONAIKIT HARNESS RECEIPT con las 6 etiquetas (Understand, Implement, Verify, Review, Close, Retro), cada una en su línea. Si necesitás una aclaración usá `SUMMONAIKIT HARNESS PAUSED`; si esperás un subagente, `SUMMONAIKIT HARNESS DELEGATED - awaiting <rol>`.
+
+9

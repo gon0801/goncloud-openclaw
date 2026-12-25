@@ -1,0 +1,26 @@
+// APLICADO 2026-09-17 02:57 -04:00 (hora del host del gateway). Registro, no pendiente.
+//
+// Por que: `session.reset.mode` viene en "none" por defecto, o sea que una sesion
+// nunca se reinicia sola. `agent:main:main` llevaba 9.1 dias abierta y acumulaba
+// 19,289 eventos y 101 MB en `transcript_events` (de 111 MB de toda la base de
+// main). El gateway atiende todo en un hilo y SQLite es sincrono dentro de el:
+// armar el contexto de un turno de esa sesion tardo 50 s y abrir el chat 26 s, y
+// mientras tanto no contestaba a nadie. Sintoma: el telefono conectando y
+// desconectando, 28 latidos atrasados (peor 127 s) y 393 s congelado en 30 min.
+//
+// Alivio inmediato (misma noche): `openclaw sessions compact "agent:main:main"
+// --agent main --max-lines 200`. Verificado en la base: 19,289 -> 200 eventos.
+//
+// Este parche es lo permanente: reinicio diario a las 11:00 del host (UTC-4),
+// que son las 08:00 PDT. La memoria de largo plazo de claw no se toca; lo que se
+// renueva es la conversacion.
+//
+// Como se aplico: en el HOST del gateway, con su CLI local, dry-run primero
+// ("Dry run successful: 2 update(s) validated") y despues sin el. Desde la Mac
+// `openclaw config patch` escribe el JSON local y no llega al gateway.
+// Lectura de vuelta: `gateway call config.get` -> parsed.session.reset.
+{
+  session: {
+    reset: { mode: "daily", atHour: 11 },
+  },
+}
