@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Costo de los sets nuevos de Odoo en gonserver (/usr/local/bin/costos-sets).
+
+Odoo no calcula solo el costo de un set nuevo: queda en cero hasta que alguien pide sumar
+sus piezas, y mientras tanto Orbit no puede mostrar el margen de la publicación. Esta
+tarea corre cada noche, busca los sets activos (lista de materiales tipo kit) con costo en
+cero y usa el cálculo del propio Odoo para llenarlo.
+
+Nunca cambia un costo que ya existe. Si a una pieza le falta costo, o la lista no incluye
+las arras (todos los sets las llevan), el set se queda como está y se avisa por Telegram;
+el aviso se repite solo cuando cambia lo que falta.
+
+    costos-sets [--seco [--finge-sin-costo SKU]]
+
+`--seco` calcula, imprime y no guarda ni avisa. `--finge-sin-costo` trata esa pieza como si
+no tuviera costo, para probar el aviso sin tocar datos.
+
+Salida: 0 bien (aunque falten piezas, si el aviso salió), 1 falló. La falla la avisa
+cron-avisa. El token del bot nunca se imprime.
+
+Variables para probarlo sin tocar nada real: COSTOS_SETS_ODOO (comando que recibe el guion),
+COSTOS_SETS_ESTADO, COSTOS_SETS_ENV (claves del bot) y COSTOS_SETS_API.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+MARCA = "COSTOS_SETS "
+ESTADO = Path(os.environ.get("COSTOS_SETS_ESTADO", "/var/lib/costos-sets/avisado.json"))
+ENV = Path(os.environ.get("COSTOS_SETS_ENV", "/mnt/data/appdata/orbit/secrets/accounting.env"))
+API = os.environ.get("COSTOS_SETS_API", "https://api.telegram.org")
+ODOO = os.environ.get(
+    "COSTOS_SETS_ODOO",
+    "docker exec -i odoo-odoo-1 /entrypoint.sh odoo shell -d EHV --no-http --log-level=error",
+)
+MAX_LINEAS = 15
+
+# Corre dentro de `odoo shell`, que entrega `env` y deshace todo lo que no se confirme.
+EN_ODOO = r"""
+import json
+Producto = env['product.product'].with_company(1)
+Bom = env['mrp.bom'].with_company(1)
+def asientos():
+    return (env['stock.valuation.layer'].search_count([]), env['account.move'].search_count([]))
+def en_cero(p):
+    return p.default_code in FINGE or p.standard_price <= 0
+def nombre(p):
+    return p.default_code or p.display_name
+antes = asientos()
+kits = Bom.search([('type', '=', 'phantom')])
+generales = kits.filtered(lambda b: not b.product_id)
+candidatos = kits.product_id | generales.product_tmpl_id.product_variant_ids
+faltan = candidatos.filtered(lambda p: p.active and p.standard_price <= 0)
+boms = Bom._bom_find(faltan)
+pendientes = Producto.browse(faltan.ids)
+llenos, problemas = {}, {}
+avanza = True
+while avanza:
+    avanza = False
+    for p in pendientes:
+        lineas = boms[p].bom_line_ids.filtered(lambda l: not l._skip_bom_line(p))
+        sin = lineas.product_id.filtered(en_cero)
+        if boms[p].type != 'phantom':
+            problemas[nombre(p)] = ['Odoo usa otra lista de piezas que no es de set']
+        elif p.quantity_svl:
+            problemas[nombre(p)] = ['tiene existencias propias; hay que revisarlo a mano']
+        elif not lineas:
+            problemas[nombre(p)] = ['no tiene piezas en su lista']
+        elif not any((c.default_code or '').startswith('ARR-') for c in lineas.product_id):
+            problemas[nombre(p)] = ['su lista de piezas no incluye las arras']
+        elif sin:
+            problemas[nombre(p)] = sorted('falta el costo de ' + nombre(c) for c in sin)
+        else:
+            p.button_bom_cost()
+            if p.standard_price <= 0:
+                raise RuntimeError('Odoo dejo en cero el costo de ' + nombre(p))
+            llenos[nombre(p)] = round(p.standard_price, 2)
+            problemas.pop(nombre(p), None)
+            pendientes -= p
+            avanza = True
+env.flush_all()
+if asientos() != antes:
+    raise RuntimeError('llenar costos creo movimientos contables; no se guardo nada')
+if GUARDA:
+    env.cr.commit()
+else:
+    env.cr.rollback()
+print(MARCA + json.dumps({'llenos': llenos, 'problemas': problemas}))
+"""
+
+
+def corre_odoo(guarda: bool, finge: list[str]) -> dict:
+    guion = f"GUARDA, FINGE, MARCA = {guarda!r}, {finge!r}, {MARCA!r}\n{EN_ODOO}"
+    r = subprocess.run(
+        ODOO.split(), input=guion, capture_output=True, text=True, timeout=900, check=False
+    )
+    for linea in r.stdout.splitlines():
+        if r.returncode == 0 and linea.startswith(MARCA):
+            return json.loads(linea[len(MARCA) :])
+    raise RuntimeError(f"Odoo salió con {r.returncode} sin resultado:\n{r.stderr[-2000:]}")
+
+
+def mensaje(problemas: dict[str, list[str]]) -> str:
+    lineas = [f"• {html.escape(s)}: {html.escape('; '.join(m))}" for s, m in problemas.items()]
+    if len(lineas) > MAX_LINEAS:
+        lineas[MAX_LINEAS:] = [f"…y {len(lineas) - MAX_LINEAS} más."]
+    return "<b>Odoo · Sets sin costo</b>\nNo pude calcular el costo de:\n" + "\n".join(lineas)
+
+
+def enviar(texto: str) -> None:
+    claves = {}
+    for linea in ENV.read_text().splitlines():
+        k, _, v = linea.strip().removeprefix("export ").partition("=")
+        claves[k.strip()] = v.strip().strip("'\"")
+    token = claves.get("TELEGRAM_BOT_TOKEN") or claves.get("TELEGRAM_SALES_BOT_TOKEN")
+    chat = claves.get("TELEGRAM_CHAT_ID")
+    if not token or not chat:
+        raise RuntimeError(f"faltan TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID en {ENV}")
+    req = urllib.request.Request(
+        f"{API}/bot{token}/sendMessage",
+        data=json.dumps({"chat_id": chat, "text": texto, "parse_mode": "HTML"}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            respuesta = json.load(r)
+    except Exception as e:
+        raise RuntimeError(
+            f"Telegram: {type(e).__name__}: {str(e).replace(token, '***')}"
+        ) from None
+    if not respuesta.get("ok"):
+        raise RuntimeError("Telegram no aceptó el mensaje")
+
+
+def avisa_si_cambio(problemas: dict[str, list[str]]) -> None:
+    previo = json.loads(ESTADO.read_text()) if ESTADO.exists() else {}
+    if problemas == previo:
+        return
+    if problemas:
+        enviar(mensaje(problemas))
+    ESTADO.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ESTADO.with_suffix(".tmp")
+    tmp.write_text(json.dumps(problemas, ensure_ascii=False))
+    os.replace(tmp, ESTADO)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seco", action="store_true")
+    ap.add_argument("--finge-sin-costo", action="append", default=[], metavar="SKU")
+    a = ap.parse_args()
+    if a.finge_sin_costo and not a.seco:
+        ap.error("--finge-sin-costo solo va con --seco")
+    try:
+        r = corre_odoo(not a.seco, a.finge_sin_costo)
+        verbo = "se llenarían" if a.seco else "llenos"
+        print(f"{verbo}: {len(r['llenos'])} {json.dumps(r['llenos'], ensure_ascii=False)}")
+        if a.seco:
+            print(mensaje(r["problemas"]) if r["problemas"] else "sin problemas")
+        else:
+            print(f"problemas: {json.dumps(r['problemas'], ensure_ascii=False)}")
+            avisa_si_cambio(r["problemas"])
+    except Exception as e:  # noqa: BLE001 - cron-avisa convierte la salida 1 en aviso
+        print(f"ERROR: {type(e).__name__}: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
