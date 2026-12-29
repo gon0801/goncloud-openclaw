@@ -17,24 +17,30 @@ no tuviera costo, para probar el aviso sin tocar datos.
 
 Salida: 0 bien (aunque falten piezas, si el aviso salió), 1 falló. La falla la avisa
 cron-avisa. El token del bot nunca se imprime.
+
+Variables para probarlo sin tocar nada real: COSTOS_SETS_ODOO (comando que recibe el guion),
+COSTOS_SETS_ESTADO, COSTOS_SETS_ENV (claves del bot) y COSTOS_SETS_API.
 """
 
 from __future__ import annotations
 
 import argparse
 import html
-import importlib.machinery
-import importlib.util
 import json
 import os
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 MARCA = "COSTOS_SETS "
-ESTADO = Path("/var/lib/costos-sets/avisado.json")
-ENV = Path("/mnt/data/appdata/orbit/secrets/accounting.env")
-ODOO = "docker exec -i odoo-odoo-1 /entrypoint.sh odoo shell -d EHV --no-http --log-level=error"
+ESTADO = Path(os.environ.get("COSTOS_SETS_ESTADO", "/var/lib/costos-sets/avisado.json"))
+ENV = Path(os.environ.get("COSTOS_SETS_ENV", "/mnt/data/appdata/orbit/secrets/accounting.env"))
+API = os.environ.get("COSTOS_SETS_API", "https://api.telegram.org")
+ODOO = os.environ.get(
+    "COSTOS_SETS_ODOO",
+    "docker exec -i odoo-odoo-1 /entrypoint.sh odoo shell -d EHV --no-http --log-level=error",
+)
 MAX_LINEAS = 15
 
 # Corre dentro de `odoo shell`, que entrega `env` y deshace todo lo que no se confirme.
@@ -53,8 +59,8 @@ kits = Bom.search([('type', '=', 'phantom')])
 generales = kits.filtered(lambda b: not b.product_id)
 candidatos = kits.product_id | generales.product_tmpl_id.product_variant_ids
 faltan = candidatos.filtered(lambda p: p.active and p.standard_price <= 0)
-boms = {p: b for p, b in Bom._bom_find(faltan).items() if b.type == 'phantom'}
-pendientes = Producto.browse([p.id for p in faltan if p in boms])
+boms = Bom._bom_find(faltan)
+pendientes = Producto.browse(faltan.ids)
 llenos, problemas = {}, {}
 avanza = True
 while avanza:
@@ -62,7 +68,9 @@ while avanza:
     for p in pendientes:
         lineas = boms[p].bom_line_ids.filtered(lambda l: not l._skip_bom_line(p))
         sin = lineas.product_id.filtered(en_cero)
-        if p.quantity_svl:
+        if boms[p].type != 'phantom':
+            problemas[nombre(p)] = ['Odoo usa otra lista de piezas que no es de set']
+        elif p.quantity_svl:
             problemas[nombre(p)] = ['tiene existencias propias; hay que revisarlo a mano']
         elif not lineas:
             problemas[nombre(p)] = ['no tiene piezas en su lista']
@@ -108,15 +116,28 @@ def mensaje(problemas: dict[str, list[str]]) -> str:
 
 
 def enviar(texto: str) -> None:
-    """Reusa el envío de vigila-respaldos, instalado en la misma carpeta."""
-    ruta = str(Path(__file__).resolve().with_name("vigila-respaldos"))
-    sys.dont_write_bytecode = True
-    cargador = importlib.machinery.SourceFileLoader("vigila_respaldos", ruta)
-    modulo = importlib.util.module_from_spec(
-        importlib.util.spec_from_loader(cargador.name, cargador)
+    claves = {}
+    for linea in ENV.read_text().splitlines():
+        k, _, v = linea.strip().removeprefix("export ").partition("=")
+        claves[k.strip()] = v.strip().strip("'\"")
+    token = claves.get("TELEGRAM_BOT_TOKEN") or claves.get("TELEGRAM_SALES_BOT_TOKEN")
+    chat = claves.get("TELEGRAM_CHAT_ID")
+    if not token or not chat:
+        raise RuntimeError(f"faltan TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID en {ENV}")
+    req = urllib.request.Request(
+        f"{API}/bot{token}/sendMessage",
+        data=json.dumps({"chat_id": chat, "text": texto, "parse_mode": "HTML"}).encode(),
+        headers={"Content-Type": "application/json"},
     )
-    cargador.exec_module(modulo)
-    modulo.enviar(texto, ENV, "https://api.telegram.org")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            respuesta = json.load(r)
+    except Exception as e:
+        raise RuntimeError(
+            f"Telegram: {type(e).__name__}: {str(e).replace(token, '***')}"
+        ) from None
+    if not respuesta.get("ok"):
+        raise RuntimeError("Telegram no aceptó el mensaje")
 
 
 def avisa_si_cambio(problemas: dict[str, list[str]]) -> None:

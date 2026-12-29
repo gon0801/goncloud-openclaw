@@ -83,6 +83,7 @@ NOMBRES = (
     ("vaultwarden_backup.sh", "Respaldo de Vaultwarden"),
     ("ts-watchdog.sh", "Vigía de Tailscale"),
     ("vigila-respaldos", "Vigía de respaldos"),
+    ("costos-sets", "Costo de los sets nuevos de Odoo"),
 )
 
 # (destino, fragmento de la línea, fragmento del comentario que la acompaña, motivo)
